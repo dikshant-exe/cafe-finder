@@ -27,17 +27,17 @@ function validateLocal() {
   }
   return failures;
 }
-async function ask(messages, maxTokens = 16000) {
+async function ask(messages, maxTokens = 32000) {
   const response = await fetch(baseUrl + "/chat/completions", {
     method: "POST",
     headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, messages, response_format: { type: "json_object" }, max_tokens: maxTokens, temperature: 0.15 }),
+    body: JSON.stringify({ model, messages, response_format: { type: "json_object" }, max_tokens: maxTokens, temperature: 0.15, reasoning_effort: "low" }),
     signal: AbortSignal.timeout(240000)
   });
   if (!response.ok) throw new Error("Z.AI request failed (" + response.status + "): " + (await response.text()).slice(0, 1000));
   const data = await response.json();
   const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-  if (typeof content !== "string") throw new Error("Z.AI returned no message content.");
+  if (typeof content !== "string" || !content.trim()) { const choice = data.choices && data.choices[0]; const message = choice && choice.message; throw new Error("Z.AI returned empty visible content. finish_reason=" + (choice && choice.finish_reason) + ", usage=" + JSON.stringify(data.usage) + ", reasoning_chars=" + ((message && message.reasoning_content) || "").length); }
   try { return JSON.parse(content); } catch { throw new Error("Z.AI did not return valid JSON: " + content.slice(0, 800)); }
 }
 
