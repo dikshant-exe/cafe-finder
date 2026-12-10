@@ -79,7 +79,7 @@ try {
   overpassMode = "empty";
   await page.locator("#placeInput").fill("Empty Place");
   await page.getByRole("button", { name: "Explore" }).click();
-  await page.getByText("No cafés found nearby.").waitFor();
+  await page.locator(".empty-results").waitFor();
   assert.match(await page.locator("#statusMessage").innerText(), /No cafés were mapped near/);
 
   overpassMode = "error";
@@ -90,7 +90,7 @@ try {
 
   overpassMode = "normal";
   await page.getByRole("button", { name: /Use my location/ }).click();
-  await page.getByText("2 places found").waitFor();
+  await page.getByText("2 places shown").waitFor();
   assert.match(await page.locator("#statusMessage").innerText(), /Found 2 mapped places near your current location/);
 
   console.log("Browser smoke tests passed: page load, map initialization, area search, cafe rendering, safe text rendering, sorting, keyboard selection, empty results, service failure, and geolocation.");
