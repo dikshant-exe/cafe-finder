@@ -1,9 +1,6 @@
 name: Daily Cafe Finder maintenance
 
 on:
-  schedule:
-    # 18:30 Nepal time (UTC+5:45) = 12:45 UTC
-    - cron: "45 12 * * *"
   workflow_dispatch:
 
 permissions:
