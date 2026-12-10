@@ -1,74 +1,59 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#f7f5ef" />
-  <meta name="description" content="Discover independent cafes around you with Cafe Finder." />
-  <title>Cafe Finder — Find your next favourite café</title>
-  <link rel="preconnect" href="https://unpkg.com" />
-  <link rel="preconnect" href="https://overpass-api.de" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <link rel="stylesheet" href="styles.css" />
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101713">
+  <meta name="description" content="Discover independent cafés around you. Explore places, compare details and save your next coffee stop.">
+  <title>Roam — Find your next café</title>
+  <link rel="preconnect" href="https://unpkg.com"><link rel="preconnect" href="https://tile.openstreetmap.org">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="Cafe Finder home">
-      <span class="brand-mark" aria-hidden="true">☕</span>
-      <span>cafe<span class="brand-accent">finder</span></span>
-    </a>
-    <div class="topbar-note"><span class="live-dot"></span> LOCAL DISCOVERY, MADE SIMPLE</div>
-    <button class="location-button" id="locateButton" type="button"><span aria-hidden="true">⌖</span> Use my location</button>
+    <a class="brand" href="#" aria-label="Roam home"><span class="brand-symbol">r.</span><span>roam<span class="brand-dot">.</span></span></a>
+    <div class="top-note"><span class="pulse"></span> YOUR LOCAL COFFEE GUIDE</div>
+    <button class="location-button" id="locateButton"><span>⌖</span> Use my location</button>
   </header>
-
   <main>
     <section class="hero">
-      <div class="hero-copy">
-        <p class="eyebrow">YOUR NEXT LITTLE ESCAPE</p>
-        <h1>Good coffee.<br /><em>Just around the corner.</em></h1>
-        <p class="hero-description">Find lovely cafés nearby, explore the map, and make your next coffee break count.</p>
+      <div class="hero-content">
+        <p class="eyebrow">FIND YOUR NEW FAVOURITE</p>
+        <h1>Good coffee is<br><em>closer than you think.</em></h1>
+        <p class="hero-copy">Discover independent cafés, hidden corners and familiar favourites around any neighbourhood.</p>
         <form class="search-form" id="searchForm">
-          <label class="sr-only" for="placeInput">Search city or area</label>
-          <span class="search-icon" aria-hidden="true">⌕</span>
-          <input id="placeInput" type="search" placeholder="Search a city or neighbourhood..." autocomplete="off" />
-          <button type="submit">Explore</button>
+          <span class="search-glyph">⌕</span>
+          <input id="placeInput" type="search" placeholder="Try Kathmandu, Thamel, or a landmark…" autocomplete="off" aria-label="Search a city or neighbourhood">
+          <button type="submit">Explore <span>↗</span></button>
         </form>
-        <p class="search-hint" id="statusMessage" role="status">Allow location access to discover cafés around you.</p>
+        <p class="status-line" id="statusMessage" role="status">Search an area to get started, or allow location access.</p>
+        <div class="quick-search"><span>POPULAR:</span><button type="button" data-place="Thamel, Kathmandu">Thamel</button><button type="button" data-place="Jhamsikhel, Lalitpur">Jhamsikhel</button><button type="button" data-place="Patan Durbar Square, Lalitpur">Patan</button></div>
       </div>
-      <div class="hero-art" aria-hidden="true">
-        <div class="sun"></div><div class="art-card">
-          <div class="art-window"></div><div class="art-cup">☕</div>
-          <div class="art-caption"><span>TAKE A MOMENT</span><b>Stay for a while.</b></div>
-        </div>
-        <span class="art-spark spark-one">✳</span><span class="art-spark spark-two">✦</span>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="visual-orbit orbit-a"></div><div class="visual-orbit orbit-b"></div>
+        <div class="visual-stamp">SLOW<br>DOWN<br><span>☕</span></div>
+        <div class="visual-card"><div class="visual-photo"><div class="photo-sun"></div><div class="photo-window"></div><div class="photo-cup">☕</div></div><div class="visual-caption"><span>THE PERFECT PAUSE</span><b>Find your corner.</b></div></div>
+        <span class="visual-star star-a">✳</span><span class="visual-star star-b">✦</span>
       </div>
     </section>
-
-    <section class="explore-section" aria-label="Cafe results">
-      <div class="section-heading">
-        <div><p class="eyebrow">THE NEIGHBOURHOOD GUIDE</p><h2>Places worth a pause</h2></div>
-        <div class="result-meta" id="resultMeta">Search a neighbourhood or use the location button</div>
-      </div>
-      <div class="explore-layout">
-        <div class="results-panel">
-          <div class="results-toolbar">
-            <span id="resultCount">Discover cafés near you</span>
-            <label class="sort-label" for="sortSelect">Sort
-              <select id="sortSelect"><option value="distance">Nearest</option><option value="name">Name A–Z</option></select>
-            </label>
-          </div>
-          <div id="cafeList" class="cafe-list">
-            <div class="empty-state"><div class="empty-icon">⌖</div><h3>Your next café is out there.</h3><p>Use your location or search for an area to see nearby places.</p><button type="button" class="text-button" id="emptyLocateButton">Find cafés near me ↗</button></div>
-          </div>
+    <section class="discover" aria-label="Cafe discovery">
+      <div class="section-top"><div><p class="eyebrow">THE NEIGHBOURHOOD EDIT</p><h2 id="sectionTitle">Places worth a pause</h2><p class="section-sub" id="resultMeta">Choose a location to see cafés nearby.</p></div><div class="result-total" id="resultCount">Ready when you are</div></div>
+      <div class="toolbar">
+        <div class="filter-chips" role="group" aria-label="Filter cafes">
+          <button class="chip active" data-filter="all">All places</button><button class="chip" data-filter="cafe">Cafés</button><button class="chip" data-filter="coffee">Coffee shops</button><button class="chip" data-filter="restaurant">Coffee & food</button><button class="chip" data-filter="saved">♡ Saved</button>
         </div>
-        <div class="map-panel"><div id="map" aria-label="Map showing nearby cafes"></div><div class="map-credit">Map data © OpenStreetMap contributors</div></div>
+        <label class="sort-control">SORT BY <select id="sortSelect"><option value="distance">Nearest</option><option value="name">Name A–Z</option></select></label>
       </div>
+      <div class="workspace">
+        <section class="results-panel">
+          <div class="panel-heading"><span>NEARBY PLACES</span><span id="panelCount">0 results</span></div>
+          <div id="cafeList" class="cafe-list"><div class="welcome-state"><div class="welcome-icon">⌖</div><h3>Where should we look?</h3><p>Search a neighbourhood above or use your current location to discover places around you.</p></div></div>
+        </section>
+        <section class="map-panel"><div class="map-topline"><span><i></i> MAP EXPLORER</span><span>© OpenStreetMap</span></div><div id="map" aria-label="Map of nearby cafés"></div><div class="map-legend"><span><i class="legend-cafe"></i> Café</span><span><i class="legend-you"></i> Selected area</span></div></section>
+      </div>
+      <p class="data-note">Place information is community-maintained OpenStreetMap data. Ratings and reviews are opened through external map services when available; Roam never invents them.</p>
     </section>
   </main>
-
-  <footer><a class="brand footer-brand" href="#"><span class="brand-mark">☕</span><span>cafe<span class="brand-accent">finder</span></span></a><p>Made for curious coffee drinkers. Place data © OpenStreetMap contributors.</p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">Data & attribution</a></footer>
-
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="app.js"></script>
-</body>
-</html>
+  <footer><a class="brand footer-brand" href="#"><span class="brand-symbol">r.</span><span>roam<span class="brand-dot">.</span></span></a><span>Made for the next good cup.</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap attribution ↗</a></footer>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script><script src="app.js"></script>
+</body></html>
