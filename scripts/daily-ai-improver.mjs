@@ -1,97 +1,72 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 
 const apiKey = process.env.ZAI_API_KEY;
-if (!apiKey) {
-  console.log("AI improvement skipped: add the ZAI_API_KEY repository secret to enable it.");
-  process.exit(0);
-}
-
-// Standard Z.AI API default. For a GLM Coding Plan key, set
-// ZAI_API_BASE_URL to https://api.z.ai/api/coding/paas/v4 instead.
+if (!apiKey) throw new Error("ZAI_API_KEY is missing. Add it under repository Actions secrets.");
 const baseUrl = (process.env.ZAI_API_BASE_URL || "https://api.z.ai/api/paas/v4").replace(/\/$/, "");
 const model = process.env.ZAI_MODEL || (baseUrl.includes("/coding/") ? "glm-5.4" : "glm-5.2");
+const editable = ["index.html", "styles.css", "app.js", "README.md"];
+const contextFiles = [...editable, "tests/browser-smoke.mjs"];
+const original = {};
+for (const file of contextFiles) original[file] = await readFile(file, "utf8");
 
-const allowedFiles = ["index.html", "styles.css", "app.js", "README.md"];
-const currentFiles = {};
-for (const path of allowedFiles) {
-  try {
-    currentFiles[path] = await readFile(path, "utf8");
-  } catch {
-    // Optional files may not exist yet.
+function run(command, args) {
+  const result = spawnSync(command, args, { encoding: "utf8", timeout: 180000, maxBuffer: 8 * 1024 * 1024 });
+  return { ok: result.status === 0, output: [result.stdout, result.stderr].filter(Boolean).join("\n").slice(-12000) };
+}
+function validateLocal() {
+  const checks = [
+    ["JavaScript syntax", () => run("node", ["--check", "app.js"])],
+    ["Browser end-to-end tests", () => run("node", ["tests/browser-smoke.mjs"])],
+    ["Patch whitespace", () => run("git", ["diff", "--check"])]
+  ];
+  const failures = [];
+  for (const entry of checks) {
+    const result = entry[1]();
+    if (!result.ok) failures.push(entry[0] + ":\n" + result.output);
   }
+  return failures;
+}
+async function ask(messages, maxTokens = 16000) {
+  const response = await fetch(baseUrl + "/chat/completions", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ model, messages, response_format: { type: "json_object" }, max_tokens: maxTokens, temperature: 0.15 }),
+    signal: AbortSignal.timeout(240000)
+  });
+  if (!response.ok) throw new Error("Z.AI request failed (" + response.status + "): " + (await response.text()).slice(0, 1000));
+  const data = await response.json();
+  const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+  if (typeof content !== "string") throw new Error("Z.AI returned no message content.");
+  try { return JSON.parse(content); } catch { throw new Error("Z.AI did not return valid JSON: " + content.slice(0, 800)); }
 }
 
-const prompt = `
-You are a careful maintainer improving the Cafe Finder portfolio project.
-Make exactly ONE small, useful, user-facing improvement that fits the existing vanilla HTML/CSS/JS app.
-Do not add paid services, API keys, trackers, analytics, dependencies, frameworks, build tools, or external scripts.
-Do not change workflows, scripts, package files, licensing, or security/privacy behavior.
-Do not invent cafe ratings, reviews, opening status, or data.
-Keep the app accessible, responsive, and compatible with the existing architecture.
-Avoid cosmetic-only churn and do not repeat an existing feature.
-Return JSON only in this exact shape:
-{"summary":"short explanation","files":[{"path":"one of: index.html, styles.css, app.js, README.md","content":"complete replacement file content"}]}
-Return at most 3 changed files. If no safe, worthwhile improvement exists, return {"summary":"No safe improvement identified","files":[]}.
-Current project files:
-${JSON.stringify(currentFiles)}
-`;
-
-const response = await fetch(`${baseUrl}/chat/completions`, {
-  method: "POST",
-  headers: {
-    "Authorization": `Bearer ${apiKey}`,
-    "Content-Type": "application/json"
-  },
-  body: JSON.stringify({
-    model,
-    messages: [
-      { role: "system", content: "You are a careful software maintainer. Follow the user's constraints exactly and return valid JSON only." },
-      { role: "user", content: prompt }
-    ],
-    response_format: { type: "json_object" },
-    max_tokens: 6500,
-    temperature: 0.2
-  })
-});
-
-if (!response.ok) {
-  const detail = await response.text();
-  throw new Error(`Z.AI API request failed (${response.status}): ${detail.slice(0, 500)}. Check the key type, API base URL, model access, and account quota.`);
-}
-const payload = await response.json();
-const output = payload.choices?.[0]?.message?.content;
-if (typeof output !== "string" || !output.trim()) {
-  throw new Error("Z.AI response did not contain choices[0].message.content.");
-}
-
-let proposal;
-try {
-  proposal = JSON.parse(output);
-} catch {
-  throw new Error("Z.AI response was not valid JSON.");
-}
-if (!Array.isArray(proposal.files) || proposal.files.length > 3) {
-  throw new Error("AI proposal must contain no more than three files.");
-}
-
+const system = "You are the autonomous senior engineer for Roam, a real public cafe-discovery product. You own product quality, UX, reliability, accessibility, security and maintainability. Inspect the complete supplied project before deciding what to do. Deliver one coherent, substantial product milestone per run, not random cosmetic tweaks. Never fabricate businesses, ratings, reviews, hours, photos, user location or API responses. Respect OpenStreetMap, Nominatim and Overpass usage constraints. Do not add paid services, expose secrets, add analytics or trackers, weaken privacy/security, change tests, workflows, scripts, dependencies, or files outside the allowed list. Existing browser tests are immutable acceptance criteria. Return complete replacement content only for files that genuinely need changes. Keep the product runnable as a static GitHub Pages site.";
+const task = "Review the entire codebase and existing browser tests. Identify the single highest-impact incomplete product capability or serious quality issue. Implement it as a coherent milestone, including UI, logic, responsive behavior and documentation when needed. Prefer substantial user value over visual-only edits. Do not repeat existing features. Editable files only: " + editable.join(", ") + ". Do not edit tests/browser-smoke.mjs. Return JSON exactly: {\"summary\":\"what changed and why\",\"files\":[{\"path\":\"allowed filename\",\"content\":\"complete file contents\"}]}. Return no more than 4 files. If no safe useful change is possible, return {\"summary\":\"No safe milestone available\",\"files\":[]}.\nPROJECT FILES:\n" + JSON.stringify(original);
+const proposal = await ask([{ role: "system", content: system }, { role: "user", content: task }]);
+if (!Array.isArray(proposal.files) || proposal.files.length > 4) throw new Error("Agent response must contain at most four files.");
 const changed = [];
 for (const item of proposal.files) {
-  if (!item || !allowedFiles.includes(item.path) || typeof item.content !== "string") {
-    throw new Error("AI proposed a file outside the permitted allowlist.");
-  }
-  if (item.content.length > 60000) {
-    throw new Error(`Proposed file is too large: ${item.path}`);
-  }
-  const before = currentFiles[item.path] ?? "";
-  if (before !== item.content) {
-    await writeFile(item.path, item.content, "utf8");
-    changed.push(item.path);
-  }
+  if (!item || !editable.includes(item.path) || typeof item.content !== "string" || item.content.length > 100000) throw new Error("Agent proposed an invalid path or file payload.");
+  if (original[item.path] !== item.content) { await writeFile(item.path, item.content, "utf8"); changed.push(item.path); }
 }
+if (!changed.length) { console.log("Z.AI report: " + String(proposal.summary || "No changes").slice(0, 1000)); process.exit(0); }
 
-if (changed.length === 0) {
-  console.log(proposal.summary || "No useful changes proposed; nothing to commit.");
-} else {
-  console.log(`Proposed improvement: ${String(proposal.summary || "Small project improvement").slice(0, 240)}`);
-  console.log(`Changed files: ${changed.join(", ")}`);
+let failures = validateLocal();
+for (let attempt = 1; failures.length && attempt <= 2; attempt++) {
+  console.log("Validation failed; asking Z.AI to repair (attempt " + attempt + "/2).\n" + failures.join("\n"));
+  const current = {};
+  for (const file of changed) current[file] = await readFile(file, "utf8");
+  const repairTask = "Your implementation failed immutable acceptance checks. Fix the implementation; do not weaken tests or remove functionality. Edit only: " + changed.join(", ") + ". Return JSON exactly {\"summary\":\"repair summary\",\"files\":[{\"path\":\"allowed filename\",\"content\":\"complete replacement\"}]}.\nCURRENT FILES:\n" + JSON.stringify(current) + "\nVALIDATION FAILURES:\n" + failures.join("\n");
+  const repair = await ask([{ role: "system", content: system }, { role: "user", content: repairTask }]);
+  if (!Array.isArray(repair.files)) throw new Error("Repair response did not contain files.");
+  for (const item of repair.files) {
+    if (!item || !changed.includes(item.path) || typeof item.content !== "string" || item.content.length > 100000) throw new Error("Repair tried to modify an unapproved file.");
+    await writeFile(item.path, item.content, "utf8");
+  }
+  failures = validateLocal();
 }
+if (failures.length) throw new Error("Z.AI could not pass validation after two repair attempts:\n" + failures.join("\n"));
+console.log("Z.AI milestone: " + String(proposal.summary || "Implementation completed").slice(0, 1000));
+console.log("Changed files: " + changed.join(", "));
+console.log("Validation passed: JavaScript syntax, full browser acceptance tests, and git diff check.");
