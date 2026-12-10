@@ -2,7 +2,8 @@ const DEFAULT_CENTER = [27.7172, 85.3240]; // Neutral Kathmandu map view; never 
 const DEFAULT_ZOOM = 13;
 const OVERPASS_ENDPOINTS = [
   "https://overpass-api.de/api/interpreter",
-  "https://overpass.kumi.systems/api/interpreter"
+  "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter"
 ];
 const $ = (id) => document.getElementById(id);
 let map;
@@ -57,27 +58,34 @@ function mapCafe(element) {
   };
 }
 async function fetchCafes(lat, lon, signal) {
-  const query = `[out:json][timeout:25];(node["amenity"~"^(cafe|coffee_shop)$"](around:4500,${lat},${lon});way["amenity"~"^(cafe|coffee_shop)$"](around:4500,${lat},${lon});relation["amenity"~"^(cafe|coffee_shop)$"](around:4500,${lat},${lon}););out center tags;`;
-  let lastError;
+  const query = `[out:json][timeout:18];(node["amenity"~"^(cafe|coffee_shop)$"](around:6000,${lat},${lon});way["amenity"~"^(cafe|coffee_shop)$"](around:6000,${lat},${lon});relation["amenity"~"^(cafe|coffee_shop)$"](around:6000,${lat},${lon}););out center tags;`;
+  const failures = [];
   for (const endpoint of OVERPASS_ENDPOINTS) {
     if (signal.aborted) throw new DOMException("Request cancelled", "AbortError");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(new Error("Map data request timed out")), 20000);
+    const abortParent = () => controller.abort();
+    signal.addEventListener("abort", abortParent, { once: true });
     try {
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
         body: new URLSearchParams({ data: query }),
-        signal
+        signal: controller.signal
       });
-      if (!response.ok) throw new Error(`Map data service returned ${response.status}`);
+      if (!response.ok) throw new Error(`${endpoint.includes("private.coffee") ? "Backup" : "Map"} data service returned HTTP ${response.status}`);
       const data = await response.json();
       if (!data || !Array.isArray(data.elements)) throw new Error("Map data service returned an unexpected response.");
       return data.elements.map(mapCafe).filter(Boolean);
     } catch (error) {
-      if (signal.aborted || error.name === "AbortError") throw error;
-      lastError = error;
+      if (signal.aborted) throw new DOMException("Request cancelled", "AbortError");
+      failures.push(error.message || "Request failed");
+    } finally {
+      clearTimeout(timeout);
+      signal.removeEventListener("abort", abortParent);
     }
   }
-  throw lastError || new Error("Cafe data is temporarily unavailable.");
+  throw new Error("All public café-data services are temporarily unavailable. " + failures.join(" · "));
 }
 function clearMarkers() {
   markers.forEach((marker) => map.removeLayer(marker));
@@ -175,20 +183,36 @@ async function discover(lat, lon, label) {
   }
 }
 function locateUser() {
-  if (!navigator.geolocation) {
-    setStatus("Your browser does not support location. Search for a city or area instead.");
+  if (!window.isSecureContext) {
+    setStatus("Location requires a secure HTTPS page. Open the official Cafe Finder link, not a preview.");
     return;
   }
-  setStatus("Requesting your location permission…");
+  if (!navigator.geolocation) {
+    setStatus("This browser does not provide location access. Search for your city or neighbourhood instead.");
+    return;
+  }
+  const button = $("locateButton");
+  const original = button.innerHTML;
+  button.disabled = true;
+  button.textContent = "Finding you…";
+  setStatus("Waiting for your browser's location permission. Choose Allow if prompted…");
   navigator.geolocation.getCurrentPosition(
-    ({ coords }) => discover(coords.latitude, coords.longitude, "your location"),
-    (error) => {
-      const message = error.code === error.PERMISSION_DENIED
-        ? "Location permission was not granted. You can search for an area instead."
-        : "We couldn’t determine your location. Try searching for an area.";
-      setStatus(message);
+    ({ coords }) => {
+      button.disabled = false;
+      button.innerHTML = original;
+      discover(coords.latitude, coords.longitude, "your current location");
     },
-    { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+    (error) => {
+      button.disabled = false;
+      button.innerHTML = original;
+      const messages = {
+        1: "Location access is blocked. In your browser's site settings, allow Location for dikshant-exe.github.io, then press Use my location again.",
+        2: "Your device couldn't determine its location. Check that device location services are enabled, or search for your area.",
+        3: "Location took too long. Try again, or search for your neighbourhood."
+      };
+      setStatus(messages[error.code] || "Location is unavailable. Search for your city or neighbourhood instead.");
+    },
+    { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 }
   );
 }
 async function searchPlace(place) {
@@ -197,20 +221,26 @@ async function searchPlace(place) {
   if (geocodeController) geocodeController.abort();
   geocodeController = new AbortController();
   const requestId = ++geocodeSequence;
-  setStatus(`Finding ${query}…`);
+  setStatus(`Searching for ${query}…`);
+  $("resultCount").textContent = "Finding area…";
   try {
     const url = new URL("https://nominatim.openstreetmap.org/search");
-    url.search = new URLSearchParams({ q: query, format: "jsonv2", limit: "1" });
-    const response = await fetch(url, { signal: geocodeController.signal });
-    if (!response.ok) throw new Error("Place search is temporarily unavailable.");
+    url.search = new URLSearchParams({ q: query, format: "jsonv2", limit: "5", addressdetails: "1", countrycodes: "np" });
+    const response = await fetch(url, { signal: geocodeController.signal, headers: { "Accept-Language": "en" } });
+    if (!response.ok) throw new Error(`Place search service returned HTTP ${response.status}. Please try again shortly.`);
     const results = await response.json();
     if (requestId !== geocodeSequence) return;
-    if (!results.length) { setStatus("We couldn’t find that place. Try a different search."); return; }
+    if (!results.length) {
+      setStatus(`No matching place found for "${query}". Try a nearby landmark or neighbourhood name.`);
+      $("resultCount").textContent = "No matching area";
+      return;
+    }
     const result = results[0];
     await discover(Number(result.lat), Number(result.lon), result.display_name.split(",").slice(0, 2).join(","));
   } catch (error) {
     if (error.name === "AbortError" || requestId !== geocodeSequence) return;
-    setStatus(error.message || "Place search failed. Please try again.");
+    setStatus(error.message || "Place search failed. Check your connection and try again.");
+    $("resultCount").textContent = "Search unavailable";
   }
 }
 $("locateButton").addEventListener("click", locateUser);
