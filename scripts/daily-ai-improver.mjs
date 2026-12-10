@@ -32,7 +32,7 @@ async function ask(messages, maxTokens = 32000) {
     method: "POST",
     headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
     body: JSON.stringify({ model, messages, response_format: { type: "json_object" }, max_tokens: maxTokens, temperature: 0.15, reasoning_effort: "low" }),
-    signal: AbortSignal.timeout(240000)
+    signal: AbortSignal.timeout(600000)
   });
   if (!response.ok) throw new Error("Z.AI request failed (" + response.status + "): " + (await response.text()).slice(0, 1000));
   const data = await response.json();
