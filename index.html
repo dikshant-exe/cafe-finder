@@ -6,6 +6,8 @@
   <meta name="description" content="Discover independent cafés around you. Explore places, compare details and save your next coffee stop.">
   <title>Roam — Find your next café</title>
   <link rel="preconnect" href="https://unpkg.com"><link rel="preconnect" href="https://tile.openstreetmap.org">
+  <link rel="preconnect" href="https://nominatim.openstreetmap.org" crossorigin><link rel="preconnect" href="https://photon.komoot.io" crossorigin>
+  <link rel="preconnect" href="https://overpass-api.de" crossorigin><link rel="preconnect" href="https://overpass.kumi.systems" crossorigin>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -51,7 +53,7 @@
         </section>
         <section class="map-panel"><div class="map-topline"><span><i></i> MAP EXPLORER</span><span>© OpenStreetMap</span></div><div id="map" aria-label="Map of nearby cafés"></div><div class="map-legend"><span><i class="legend-cafe"></i> Café</span><span><i class="legend-you"></i> Selected area</span></div></section>
       </div>
-      <p class="data-note">Place information is community-maintained OpenStreetMap data. Ratings and reviews are opened through external map services when available; Roam never invents them.</p>
+      <p class="data-note">Place information is community-maintained OpenStreetMap data: nearby places come from the Overpass API and area search uses Nominatim and Photon. Ratings and reviews are opened through external map services when available; Roam never invents venues, ratings or reviews.</p>
     </section>
   </main>
   <footer><a class="brand footer-brand" href="#"><span class="brand-symbol">r.</span><span>roam<span class="brand-dot">.</span></span></a><span>Made for the next good cup.</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap attribution ↗</a></footer>
