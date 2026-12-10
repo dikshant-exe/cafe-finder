@@ -21,9 +21,13 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Generate one bounded improvement
+      - name: Generate one bounded improvement with Z.AI
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+          # Optional: set this repository secret for a GLM Coding Plan key.
+          # Standard API keys use the default general endpoint.
+          ZAI_API_BASE_URL: ${{ secrets.ZAI_API_BASE_URL }}
+          ZAI_MODEL: ${{ secrets.ZAI_MODEL }}
         run: node scripts/daily-ai-improver.mjs
 
       - name: Validate proposed JavaScript
