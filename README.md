@@ -31,6 +31,23 @@ No build step or package installation is required.
 
 You can also open `index.html` directly, but browser location and network features work more reliably from localhost or HTTPS.
 
+## Automated checks
+
+Every push to `main` runs:
+- JavaScript syntax and required-file checks.
+- Chromium browser smoke tests for area search, nearby discovery, sorting, keyboard selection, empty/error states, and safe rendering of map data.
+- GitHub Pages deployment only after the checks pass.
+
+The browser tests use mocked map-data responses so they are repeatable. They verify the app's browser behavior, not the live availability or completeness of OpenStreetMap data services.
+
+## Deployment
+
+The repository is configured to publish through GitHub Pages after the validation and browser-test jobs pass. The expected site address is:
+
+`https://dikshant-exe.github.io/cafe-finder/`
+
+GitHub Pages must be enabled for the repository. The deployment workflow attempts to enable it automatically; check the Actions run if publishing does not complete.
+
 ## Tech stack
 
 - HTML, CSS and vanilla JavaScript
@@ -65,7 +82,15 @@ cafe-finder/
 ├── app.js
 ├── README.md
 ├── LICENSE
-└── .gitignore
+├── .gitignore
+├── scripts/
+│   └── daily-ai-improver.mjs
+├── tests/
+│   └── browser-smoke.mjs
+└── .github/workflows/
+    ├── deploy.yml
+    ├── daily-maintenance.yml
+    └── ai-improver.yml
 ```
 
 ## License
