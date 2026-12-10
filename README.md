@@ -1,6 +1,6 @@
-# Cafe Finder ☕
+# Roam — Roam ☕
 
-A responsive café discovery app that helps you find coffee spots around a location, browse them on an interactive map, and open directions or review information.
+Roam is a responsive café discovery experience for finding coffee spots around a city or your current location, exploring them on a map, filtering categories, saving favourites, and opening directions or external review information.
 
 **Live data. No API key required.** The app uses OpenStreetMap data and browser geolocation, with Leaflet for the map.
 
@@ -11,7 +11,7 @@ A responsive café discovery app that helps you find coffee spots around a locat
 - **Interactive map:** select a café from the list or map to focus its marker.
 - **Useful place details:** shows available name, address, cuisine, opening-hours and contact tags from OpenStreetMap.
 - **Directions and reviews:** opens an external map search or directions page.
-- **Sorting:** sort nearby results by distance or name.
+- **Filters:** narrow results to cafés, coffee shops, coffee-and-food places, or saved favourites.\n- **Saved places:** keep a personal favourites list in this browser using local storage.\n- **Sorting:** sort nearby results by distance or name.
 - **Responsive layout:** works on desktop and mobile.
 - **Privacy-minded location:** location is requested only after you press the location button; coordinates are used in the current page session and are not sent to a Cafe Finder account or stored by this app.
 
@@ -67,7 +67,7 @@ GitHub Pages must be enabled for the repository. The deployment workflow attempt
 
 ## Privacy
 
-Cafe Finder has no account system, analytics, or Cafe Finder backend. If you choose location access, your browser supplies coordinates to the page so it can request nearby public map data. Searching for an area sends that search text to Nominatim. External links open third-party map services. Review the privacy policies of those services if you use them.
+Roam has no account system, analytics, or Cafe Finder backend. If you choose location access, your browser supplies coordinates to the page so it can request nearby public map data. Searching for an area sends that search text to Nominatim. External links open third-party map services. Review the privacy policies of those services if you use them.
 
 ## Attribution
 
