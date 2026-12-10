@@ -1,9 +1,9 @@
-name: Daily AI improvement proposal
+name: Continuous AI improvement proposals
 
 on:
   schedule:
-    # 7:00 PM Nepal time (UTC+5:45) = 13:15 UTC
-    - cron: "15 13 * * *"
+    # Run every 30 minutes, around the clock (GitHub Actions schedules are not second-by-second).
+    - cron: "*/30 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -42,8 +42,8 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           branch: automation/daily-ai-improvement
           delete-branch: true
-          commit-message: "chore: propose daily AI improvement"
-          title: "Daily AI improvement proposal"
+          commit-message: "chore: propose continuous AI improvement"
+          title: "Continuous AI improvement proposal"
           body: |
             An AI-generated improvement proposal for Cafe Finder.
 
