@@ -6,7 +6,7 @@ A responsive café discovery app that helps you find coffee spots around a locat
 
 ## Features
 
-- **Nearby discovery:** asks permission to use your browser location and searches for cafés within approximately 4.5 km.
+- **Nearby discovery:** asks permission to use your browser location and searches for cafés within approximately 6 km.
 - **Area search:** look up a city or neighbourhood and explore cafés there.
 - **Interactive map:** select a café from the list or map to focus its marker.
 - **Useful place details:** shows available name, address, cuisine, opening-hours and contact tags from OpenStreetMap.
@@ -63,7 +63,7 @@ GitHub Pages must be enabled for the repository. The deployment workflow attempt
 - Opening hours, addresses, websites and phone numbers appear only when mapped contributors have supplied them.
 - Public map and geocoding services have usage policies, rate limits and occasional downtime. Please use the app considerately; it is a portfolio/demo project, not a high-volume commercial service.
 - A location search uses Nominatim. Nearby café searches use public Overpass instances, with a fallback endpoint if the first is unavailable.
-- The app starts with Kathmandu as a neutral map view. It does not assume that this is your current location; search for an area or choose “Use my location”.
+- The app starts with Kathmandu as a neutral map view. It does not silently assume that this is your current location. Press “Use my location” and allow location access when the browser asks. If access was previously blocked, open the browser site settings for dikshant-exe.github.io, allow Location, reload, and try again. You can always search for a city or neighbourhood instead. The app tries multiple public Overpass endpoints when one is unavailable.
 
 ## Privacy
 
