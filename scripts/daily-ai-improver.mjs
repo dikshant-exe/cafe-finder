@@ -1,5 +1,9 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { Agent, setGlobalDispatcher } from "undici";
+
+// GitHub runners otherwise use a short default response-header timeout.
+setGlobalDispatcher(new Agent({ connectTimeout: 30000, headersTimeout: 720000, bodyTimeout: 720000 }));
 
 const apiKey = process.env.ZAI_API_KEY;
 if (!apiKey) throw new Error("ZAI_API_KEY is missing. Add it under repository Actions secrets.");
@@ -28,17 +32,35 @@ function validateLocal() {
   return failures;
 }
 async function ask(messages, maxTokens = 64000) {
-  const response = await fetch(baseUrl + "/chat/completions", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, messages, response_format: { type: "json_object" }, max_tokens: maxTokens, temperature: 0.1, reasoning_effort: "high" }),
-    signal: AbortSignal.timeout(600000)
-  });
-  if (!response.ok) throw new Error("Z.AI request failed (" + response.status + "): " + (await response.text()).slice(0, 1000));
-  const data = await response.json();
-  const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-  if (typeof content !== "string" || !content.trim()) { const choice = data.choices && data.choices[0]; const message = choice && choice.message; throw new Error("Z.AI returned empty visible content. finish_reason=" + (choice && choice.finish_reason) + ", usage=" + JSON.stringify(data.usage) + ", reasoning_chars=" + ((message && message.reasoning_content) || "").length); }
-  try { return JSON.parse(content); } catch { throw new Error("Z.AI did not return valid JSON: " + content.slice(0, 800)); }
+  let lastError;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const response = await fetch(baseUrl + "/chat/completions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ model, messages, response_format: { type: "json_object" }, max_tokens: maxTokens, temperature: 0.1, reasoning_effort: "high" }),
+        signal: AbortSignal.timeout(720000)
+      });
+      if (!response.ok) {
+        const detail = (await response.text()).slice(0, 1000);
+        const error = new Error("Z.AI request failed (" + response.status + "): " + detail);
+        if (![408, 429, 500, 502, 503, 504].includes(response.status) || attempt === 2) throw error;
+        lastError = error;
+      } else {
+        const data = await response.json();
+        const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+        if (typeof content !== "string" || !content.trim()) { const choice = data.choices && data.choices[0]; const message = choice && choice.message; throw new Error("Z.AI returned empty visible content. finish_reason=" + (choice && choice.finish_reason) + ", usage=" + JSON.stringify(data.usage) + ", reasoning_chars=" + ((message && message.reasoning_content) || "").length); }
+        try { return JSON.parse(content); } catch { throw new Error("Z.AI did not return valid JSON: " + content.slice(0, 800)); }
+      }
+    } catch (error) {
+      lastError = error;
+      const retryable = error.name === "TimeoutError" || error.name === "AbortError" || error.cause?.code?.startsWith("UND_ERR_") || /fetch failed|network|socket/i.test(error.message);
+      if (!retryable || attempt === 2) throw error;
+    }
+    console.log("Z.AI connection was transiently unavailable; retrying once after 15 seconds (attempt 2/2).");
+    await new Promise(resolve => setTimeout(resolve, 15000));
+  }
+  throw lastError;
 }
 
 const system = "You are operating at maximum engineering effort as the principal engineer for Roam, a public café-discovery product. Think deeply before coding. Inspect every supplied file and reason from the actual implementation and failure modes. Do not settle for superficial retries, cosmetic changes, speculative claims, or merely passing mocked tests. Deliver a production-minded fix to the actual user-visible discovery failure. Audit browser CORS, request method/content type, Overpass query validity and response shape, Nominatim behavior, endpoint availability, timeout/abort logic, coordinate parsing, map/list rendering, and Kathmandu coverage. Prefer the smallest robust architecture that works on static GitHub Pages without secrets or paid services. Add resilient fallback behavior only when technically valid and policy-compliant. Never fabricate businesses, ratings, reviews, hours, photos, location or API responses. Respect OSM attribution and public-service usage policies. Do not add paid services, expose secrets, analytics or trackers, weaken privacy/security, or change tests, workflows, scripts, dependencies, or files outside the allowlist. Existing browser tests are immutable acceptance criteria. Return complete replacement content only for files genuinely needing changes. Keep the product runnable as a static GitHub Pages site.";
