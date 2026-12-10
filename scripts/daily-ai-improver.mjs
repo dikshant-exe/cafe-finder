@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 
 const apiKey = process.env.ZAI_API_KEY;
 if (!apiKey) throw new Error("ZAI_API_KEY is missing. Add it under repository Actions secrets.");
-const baseUrl = (process.env.ZAI_API_BASE_URL || "https://api.z.ai/api/paas/v4").replace(/\/$/, "");
+const baseUrl = (process.env.ZAI_API_BASE_URL || "https://api.z.ai/api/coding/paas/v4").replace(/\/$/, "");
 const model = process.env.ZAI_MODEL || (baseUrl.includes("/coding/") ? "glm-5.4" : "glm-5.2");
 const editable = ["index.html", "styles.css", "app.js", "README.md"];
 const contextFiles = [...editable, "tests/browser-smoke.mjs"];
