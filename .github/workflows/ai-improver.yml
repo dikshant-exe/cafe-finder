@@ -44,6 +44,3 @@ jobs:
             An AI-generated improvement proposal for Cafe Finder.
 
             Please review the code and preview the changes before merging. This workflow never merges changes automatically.
-          labels: |
-            automation
-            ai-proposal
