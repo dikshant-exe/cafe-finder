@@ -1,6 +1,8 @@
 name: Autonomous Z.AI product engineering
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
