@@ -59,12 +59,12 @@ try {
 
   await page.goto("http://127.0.0.1:4173", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => Boolean(window.L), { timeout: 20000 });
-  assert.match(await page.title(), /Cafe Finder/);
-  assert.match(await page.locator("#resultCount").innerText(), /Discover cafés near you/);
+  assert.match(await page.title(), /Roam/);
+  assert.match(await page.locator("#resultCount").innerText(), /Ready when you are/);
 
   await page.locator("#placeInput").fill("Kathmandu");
   await page.getByRole("button", { name: "Explore" }).click();
-  await page.getByText("2 places found").waitFor();
+  await page.getByText("2 places shown").waitFor();
   assert.equal(await page.locator(".cafe-card").count(), 2);
   assert.equal(await page.locator(".cafe-name").first().innerText(), "Brew & Bean");
   assert.equal(await page.locator(".cafe-list img").count(), 0, "untrusted cafe names must be rendered as text, not HTML");
@@ -80,18 +80,18 @@ try {
   await page.locator("#placeInput").fill("Empty Place");
   await page.getByRole("button", { name: "Explore" }).click();
   await page.getByText("No cafés found nearby.").waitFor();
-  assert.match(await page.locator("#statusMessage").innerText(), /No cafés found near/);
+  assert.match(await page.locator("#statusMessage").innerText(), /No cafés were mapped near/);
 
   overpassMode = "error";
   await page.locator("#placeInput").fill("Kathmandu");
   await page.getByRole("button", { name: "Explore" }).click();
   await page.getByRole("alert").waitFor();
-  assert.match(await page.locator("#statusMessage").innerText(), /could not be loaded/);
+  assert.match(await page.locator("#statusMessage").innerText(), /temporarily unavailable/);
 
   overpassMode = "normal";
   await page.getByRole("button", { name: /Use my location/ }).click();
   await page.getByText("2 places found").waitFor();
-  assert.match(await page.locator("#statusMessage").innerText(), /Showing cafés near your location/);
+  assert.match(await page.locator("#statusMessage").innerText(), /Found 2 mapped places near your current location/);
 
   console.log("Browser smoke tests passed: page load, map initialization, area search, cafe rendering, safe text rendering, sorting, keyboard selection, empty results, service failure, and geolocation.");
   await context.close();
