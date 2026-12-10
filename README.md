@@ -1,0 +1,73 @@
+# Cafe Finder ☕
+
+A responsive café discovery app that helps you find coffee spots around a location, browse them on an interactive map, and open directions or review information.
+
+**Live data. No API key required.** The app uses OpenStreetMap data and browser geolocation, with Leaflet for the map.
+
+## Features
+
+- **Nearby discovery:** asks permission to use your browser location and searches for cafés within approximately 4.5 km.
+- **Area search:** look up a city or neighbourhood and explore cafés there.
+- **Interactive map:** select a café from the list or map to focus its marker.
+- **Useful place details:** shows available name, address, cuisine, opening-hours and contact tags from OpenStreetMap.
+- **Directions and reviews:** opens an external map search or directions page.
+- **Sorting:** sort nearby results by distance or name.
+- **Responsive layout:** works on desktop and mobile.
+- **Privacy-minded location:** location is requested only after you press the location button; coordinates are used in the current page session and are not sent to a Cafe Finder account or stored by this app.
+
+## Run locally
+
+No build step or package installation is required.
+
+1. Download or clone this repository.
+2. Open the project folder.
+3. Start a local static server (recommended), for example with Python:
+
+   ```bash
+   python -m http.server 8000
+   ```
+
+4. Visit [http://localhost:8000](http://localhost:8000).
+
+You can also open `index.html` directly, but browser location and network features work more reliably from localhost or HTTPS.
+
+## Tech stack
+
+- HTML, CSS and vanilla JavaScript
+- [Leaflet](https://leafletjs.com/) for interactive maps
+- [OpenStreetMap](https://www.openstreetmap.org/) for map tiles and place data
+- [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) for nearby café queries
+- [Nominatim](https://nominatim.org/) for place search
+
+## Data notes and limitations
+
+- OpenStreetMap is community-maintained. A café may be missing, renamed, closed, or have incomplete details.
+- Ratings and written reviews are **not provided by this app's OpenStreetMap query**. The “Reviews & details” link opens an external map search; it does not mean Cafe Finder has verified ratings or reviews.
+- Opening hours, addresses, websites and phone numbers appear only when mapped contributors have supplied them.
+- Public map and geocoding services have usage policies, rate limits and occasional downtime. Please use the app considerately; it is a portfolio/demo project, not a high-volume commercial service.
+- A location search uses Nominatim. Nearby café searches use public Overpass instances, with a fallback endpoint if the first is unavailable.
+- The app starts with Kathmandu as a neutral map view. It does not assume that this is your current location; search for an area or choose “Use my location”.
+
+## Privacy
+
+Cafe Finder has no account system, analytics, or Cafe Finder backend. If you choose location access, your browser supplies coordinates to the page so it can request nearby public map data. Searching for an area sends that search text to Nominatim. External links open third-party map services. Review the privacy policies of those services if you use them.
+
+## Attribution
+
+Map tiles and place data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Leaflet is provided under its own open-source license. Fonts are served by Google Fonts.
+
+## Project structure
+
+```text
+cafe-finder/
+├── index.html
+├── styles.css
+├── app.js
+├── README.md
+├── LICENSE
+└── .gitignore
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).
