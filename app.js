@@ -225,7 +225,7 @@ async function searchPlace(place) {
   $("resultCount").textContent = "Finding area…";
   try {
     const url = new URL("https://nominatim.openstreetmap.org/search");
-    url.search = new URLSearchParams({ q: query, format: "jsonv2", limit: "5", addressdetails: "1", countrycodes: "np" });
+    url.search = new URLSearchParams({ q: query, format: "jsonv2", limit: "5", addressdetails: "1" });
     const response = await fetch(url, { signal: geocodeController.signal, headers: { "Accept-Language": "en" } });
     if (!response.ok) throw new Error(`Place search service returned HTTP ${response.status}. Please try again shortly.`);
     const results = await response.json();
