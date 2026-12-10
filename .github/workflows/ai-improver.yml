@@ -31,6 +31,7 @@ jobs:
           npm init -y
           npm install --no-save playwright
           npx playwright install --with-deps chromium
+          rm -f package.json package-lock.json
       - name: Let Z.AI engineer the next product milestone
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
