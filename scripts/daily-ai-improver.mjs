@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { Agent, setGlobalDispatcher } from "undici";
+import { jsonrepair } from "jsonrepair";
 
 // GitHub runners otherwise use a short default response-header timeout.
 setGlobalDispatcher(new Agent({ connectTimeout: 30000, headersTimeout: 720000, bodyTimeout: 720000 }));
