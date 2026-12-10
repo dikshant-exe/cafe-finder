@@ -1,0 +1,49 @@
+name: Daily AI improvement proposal
+
+on:
+  schedule:
+    # 7:00 PM Nepal time (UTC+5:45) = 13:15 UTC
+    - cron: "15 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: daily-ai-improvement
+  cancel-in-progress: false
+
+jobs:
+  propose-improvement:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Generate one bounded improvement
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: node scripts/daily-ai-improver.mjs
+
+      - name: Validate proposed JavaScript
+        run: node --check app.js
+
+      - name: Check patch formatting
+        run: git diff --check
+
+      - name: Open or update review pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: automation/daily-ai-improvement
+          delete-branch: true
+          commit-message: "chore: propose daily AI improvement"
+          title: "Daily AI improvement proposal"
+          body: |
+            An AI-generated improvement proposal for Cafe Finder.
+
+            Please review the code and preview the changes before merging. This workflow never merges changes automatically.
+          labels: |
+            automation
+            ai-proposal
