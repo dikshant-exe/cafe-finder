@@ -1,9 +1,6 @@
 name: Continuous AI improvement proposals
 
 on:
-  schedule:
-    # Run every 30 minutes, around the clock (GitHub Actions schedules are not second-by-second).
-    - cron: "*/30 * * * *"
   workflow_dispatch:
 
 permissions:
