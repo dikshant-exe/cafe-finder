@@ -8,7 +8,7 @@ if (!apiKey) {
 
 // Standard Z.AI API default. For a GLM Coding Plan key, set
 // ZAI_API_BASE_URL to https://api.z.ai/api/coding/paas/v4 instead.
-const baseUrl = (process.env.ZAI_API_BASE_URL || "https://api.z.ai/api/paas/v4").replace(/\\/$/, "");
+const baseUrl = (process.env.ZAI_API_BASE_URL || "https://api.z.ai/api/paas/v4").replace(/\/$/, "");
 const model = process.env.ZAI_MODEL || "glm-5.2";
 
 const allowedFiles = ["index.html", "styles.css", "app.js", "README.md"];
