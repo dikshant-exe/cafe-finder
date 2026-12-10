@@ -40,7 +40,7 @@ try {
 
   await page.route("https://nominatim.openstreetmap.org/**", async (route) => {
     const query = new URL(route.request().url()).searchParams.get("q") || "";
-    if (query.toLowerCase().includes("not a real place")) {
+    if (query.toLowerCase().includes("empty place")) {
       await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
       return;
     }
