@@ -50,7 +50,18 @@ async function ask(messages, maxTokens = 64000) {
         const data = await response.json();
         const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
         if (typeof content !== "string" || !content.trim()) { const choice = data.choices && data.choices[0]; const message = choice && choice.message; throw new Error("Z.AI returned empty visible content. finish_reason=" + (choice && choice.finish_reason) + ", usage=" + JSON.stringify(data.usage) + ", reasoning_chars=" + ((message && message.reasoning_content) || "").length); }
-        try { return JSON.parse(content); } catch { throw new Error("Z.AI did not return valid JSON: " + content.slice(0, 800)); }
+        try {
+          return JSON.parse(content);
+        } catch (firstError) {
+          try {
+            const repaired = jsonrepair(content);
+            const parsed = JSON.parse(repaired);
+            console.log("Z.AI response needed JSON syntax repair; finish_reason=" + (data.choices[0].finish_reason || "unknown") + ", response_chars=" + content.length + ", usage=" + JSON.stringify(data.usage || {}));
+            return parsed;
+          } catch (repairError) {
+            throw new Error("Z.AI response was not recoverable JSON. finish_reason=" + (data.choices[0].finish_reason || "unknown") + ", response_chars=" + content.length + ", usage=" + JSON.stringify(data.usage || {}) + ", response_tail=" + content.slice(-1200));
+          }
+        }
       }
     } catch (error) {
       lastError = error;
