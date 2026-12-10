@@ -1,10 +1,15 @@
 import { readFile, writeFile } from "node:fs/promises";
 
-const apiKey = process.env.OPENAI_API_KEY;
+const apiKey = process.env.ZAI_API_KEY;
 if (!apiKey) {
-  console.log("AI improvement skipped: add the OPENAI_API_KEY repository secret to enable it.");
+  console.log("AI improvement skipped: add the ZAI_API_KEY repository secret to enable it.");
   process.exit(0);
 }
+
+// Standard Z.AI API default. For a GLM Coding Plan key, set
+// ZAI_API_BASE_URL to https://api.z.ai/api/coding/paas/v4 instead.
+const baseUrl = (process.env.ZAI_API_BASE_URL || "https://api.z.ai/api/paas/v4").replace(/\\/$/, "");
+const model = process.env.ZAI_MODEL || "glm-5.2";
 
 const allowedFiles = ["index.html", "styles.css", "app.js", "README.md"];
 const currentFiles = {};
@@ -31,35 +36,39 @@ Current project files:
 ${JSON.stringify(currentFiles)}
 `;
 
-const response = await fetch("https://api.openai.com/v1/responses", {
+const response = await fetch(`${baseUrl}/chat/completions`, {
   method: "POST",
   headers: {
     "Authorization": `Bearer ${apiKey}`,
     "Content-Type": "application/json"
   },
   body: JSON.stringify({
-    model: "gpt-6.2-luna",
-    input: prompt,
-    text: { format: { type: "json_object" } },
-    max_output_tokens: 6500
+    model,
+    messages: [
+      { role: "system", content: "You are a careful software maintainer. Follow the user's constraints exactly and return valid JSON only." },
+      { role: "user", content: prompt }
+    ],
+    response_format: { type: "json_object" },
+    max_tokens: 6500,
+    temperature: 0.2
   })
 });
 
 if (!response.ok) {
   const detail = await response.text();
-  throw new Error(`AI API request failed (${response.status}): ${detail.slice(0, 500)}`);
+  throw new Error(`Z.AI API request failed (${response.status}): ${detail.slice(0, 500)}. Check the key type, API base URL, model access, and account quota.`);
 }
 const payload = await response.json();
-const output = payload.output_text;
+const output = payload.choices?.[0]?.message?.content;
 if (typeof output !== "string" || !output.trim()) {
-  throw new Error("AI response did not contain output_text.");
+  throw new Error("Z.AI response did not contain choices[0].message.content.");
 }
 
 let proposal;
 try {
   proposal = JSON.parse(output);
 } catch {
-  throw new Error("AI response was not valid JSON.");
+  throw new Error("Z.AI response was not valid JSON.");
 }
 if (!Array.isArray(proposal.files) || proposal.files.length > 3) {
   throw new Error("AI proposal must contain no more than three files.");
