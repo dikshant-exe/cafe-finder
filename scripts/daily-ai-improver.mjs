@@ -43,8 +43,18 @@ async function ask(messages, maxTokens = 32000) {
 
 const system = "You are the autonomous senior engineer for Roam, a real public cafe-discovery product. You own product quality, UX, reliability, accessibility, security and maintainability. Inspect the complete supplied project before deciding what to do. Deliver one coherent, substantial product milestone per run, not random cosmetic tweaks. Never fabricate businesses, ratings, reviews, hours, photos, user location or API responses. Respect OpenStreetMap, Nominatim and Overpass usage constraints. Do not add paid services, expose secrets, add analytics or trackers, weaken privacy/security, change tests, workflows, scripts, dependencies, or files outside the allowed list. Existing browser tests are immutable acceptance criteria. Return complete replacement content only for files that genuinely need changes. Keep the product runnable as a static GitHub Pages site.";
 const task = "Review the entire codebase and existing browser tests. Identify the single highest-impact incomplete product capability or serious quality issue. Implement it as a coherent milestone, including UI, logic, responsive behavior and documentation when needed. Prefer substantial user value over visual-only edits. Do not repeat existing features. Editable files only: " + editable.join(", ") + ". Do not edit tests/browser-smoke.mjs. Return JSON exactly: {\"summary\":\"what changed and why\",\"files\":[{\"path\":\"allowed filename\",\"content\":\"complete file contents\"}]}. Return no more than 4 files. If no safe useful change is possible, return {\"summary\":\"No safe milestone available\",\"files\":[]}.\nPROJECT FILES:\n" + JSON.stringify(original);
-const proposal = await ask([{ role: "system", content: system }, { role: "user", content: task }]);
-if (!Array.isArray(proposal.files) || proposal.files.length > 4) throw new Error("Agent response must contain at most four files.");
+let proposal = await ask([{ role: "system", content: system }, { role: "user", content: task }]);
+if (!Array.isArray(proposal.files)) throw new Error("Agent response did not contain a files array.");
+
+// If the model ignores the file-count limit, ask it to consolidate the same
+// milestone. Never silently drop files, because that can leave a broken build.
+for (let attempt = 1; proposal.files.length > 4 && attempt <= 2; attempt++) {
+  console.log("Proposal contains " + proposal.files.length + " files; asking Z.AI to consolidate (attempt " + attempt + "/2).");
+  const compactTask = "Your previous proposal exceeded the hard limit of four files. Consolidate the SAME coherent milestone into at most four complete replacement files. Keep all essential UI, logic and styling. Do not edit tests, workflows, scripts, dependencies, or files outside this allowlist: " + editable.join(", ") + ". Return JSON with a summary and a files array containing 0-4 objects with path and complete content.\nPREVIOUS PROPOSAL:\n" + JSON.stringify(proposal) + "\nORIGINAL PROJECT FILES:\n" + JSON.stringify(original);
+  proposal = await ask([{ role: "system", content: system }, { role: "user", content: compactTask }]);
+  if (!Array.isArray(proposal.files)) throw new Error("Consolidation response did not contain a files array.");
+}
+if (proposal.files.length > 4) throw new Error("Z.AI still returned more than four files after two consolidation attempts; no project files were changed.");
 const changed = [];
 for (const item of proposal.files) {
   if (!item || !editable.includes(item.path) || typeof item.content !== "string" || item.content.length > 100000) throw new Error("Agent proposed an invalid path or file payload.");
