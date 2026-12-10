@@ -1,0 +1,46 @@
+name: Daily Cafe Finder maintenance
+
+on:
+  schedule:
+    # 18:30 Nepal time (UTC+5:45) = 12:45 UTC
+    - cron: "45 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: daily-maintenance
+  cancel-in-progress: true
+
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate JavaScript
+        run: node --check app.js
+
+      - name: Verify required files
+        run: |
+          test -s index.html
+          test -s styles.css
+          test -s app.js
+          test -s README.md
+
+      - name: Verify local asset references
+        run: |
+          grep -q 'href="styles.css"' index.html
+          grep -q 'src="app.js"' index.html
+
+      - name: Check external service availability
+        run: |
+          set -eu
+          curl --fail --silent --show-error --max-time 20 -o /dev/null https://tile.openstreetmap.org/
+          curl --fail --silent --show-error --max-time 20 -o /dev/null https://nominatim.openstreetmap.org/
+
+      - name: Record successful daily check
+        run: echo "Cafe Finder maintenance checks passed at $(date -u '+%Y-%m-%d %H:%M UTC')"
