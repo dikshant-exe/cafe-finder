@@ -23,7 +23,7 @@ const server = http.createServer(async (req, res) => {
 const LEAFLET_STUB = `window.L=(function(){const chain=()=>new Proxy(function(){},{get:(t,k)=>k==="getBounds"?()=>({pad:()=>({})}):chain(),apply:()=>chain()});return{map:()=>chain(),tileLayer:()=>chain(),marker:()=>chain(),circleMarker:()=>chain(),featureGroup:()=>chain(),divIcon:()=>({}),icon:()=>({})}})();`;
 
 const data = { elements: [
-  { type: "node", id: 1, lat: 27.718, lon: 85.325, tags: { amenity: "cafe", name: "Laptop Lane", internet_access: "wlan", "internet_access:fee": "no", opening_hours: "Mo-Su 08:00-21:00", indoor_seating: "yes" } },
+  { type: "node", id: 1, lat: 27.718, lon: 85.325, tags: { amenity: "cafe", name: "Laptop Lane", internet_access: "wlan", "internet_access:fee": "no", opening_hours: "Mo-Su 08:00-21:00", indoor_seating: "yes", phone: "+977 1 4000000", website: "https://laptop.example" } },
   { type: "node", id: 2, lat: 27.719, lon: 85.326, tags: { amenity: "cafe", name: "Garden Pause", outdoor_seating: "yes" } },
   { type: "node", id: 3, lat: 27.7185, lon: 85.3255, tags: { amenity: "cafe", name: "Bare Bones" } }
 ] };
@@ -91,6 +91,21 @@ try {
   await page.keyboard.press("Enter");
   assert.equal(await page.locator('[data-intent="quiet"]').getAttribute("aria-pressed"), "true");
 
+  // Table request: prepares a message, uses only listed contact details, never claims a booking.
+  await page.locator(".cafe-card", { hasText: "Laptop Lane" }).locator(".reserve-toggle").click();
+  await page.locator("#reserveDialog").waitFor({ state: "visible" });
+  await page.locator("#rsvName").fill("Asha");
+  await page.locator("#rsvParty").fill("3");
+  assert.match(await page.locator("#rsvPreview").innerText(), /table for 3 people.*under the name Asha/);
+  assert.equal(await page.locator('#rsvActions a[href^="tel:+97714000000"]').count(), 1);
+  assert.equal(await page.locator('#rsvActions a[href^="https://wa.me/97714000000"]').count(), 1);
+  assert.match(await page.locator("#reserveDialog").innerText(), /can.t confirm a table/);
+  await page.locator("#rsvClose").click();
+  await page.locator(".cafe-card", { hasText: "Bare Bones" }).locator(".reserve-toggle").click();
+  assert.match(await page.locator("#rsvContact").innerText(), /No phone or website is listed/);
+  assert.equal(await page.locator("#rsvActions a").count(), 0);
+  await page.locator("#rsvClose").click();
+
   // Recent searches persist and can be cleared.
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => Boolean(window.L));
@@ -98,8 +113,33 @@ try {
   await page.locator("#clearHistory").click();
   assert.equal(await page.locator("#recentSearches").isHidden(), true);
 
+
+  // Fallback: both Overpass servers down -> Nominatim category search, clearly labelled as partial.
+  const fb = await ctx.newPage();
+  await fb.route("https://nominatim.openstreetmap.org/**", (r) => {
+    const q = new URL(r.request().url()).searchParams.get("q");
+    const body = q === "cafe"
+      ? [{ osm_type: "node", osm_id: 9, lat: "27.7175", lon: "85.3245", class: "amenity", type: "cafe", name: "Backup Brew", extratags: { opening_hours: "08:00-18:00" } },
+         { osm_type: "node", osm_id: 10, lat: "27.7176", lon: "85.3246", class: "shop", type: "bakery", name: "Not A Cafe" }]
+      : [{ lat: "27.7172", lon: "85.3240", display_name: "Thamel, Kathmandu, Nepal", importance: 0.5, place_rank: 20, class: "place", type: "suburb" }];
+    return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  });
+  await fb.route("https://overpass-api.de/**", (r) => r.abort());
+  await fb.route("https://overpass.kumi.systems/**", (r) => r.abort());
+  await fb.route("https://*.tile.openstreetmap.org/**", (r) => r.abort());
+  await fb.route("https://fonts.googleapis.com/**", (r) => r.abort());
+  await fb.route("https://fonts.gstatic.com/**", (r) => r.abort());
+  if (process.env.ROAM_STUB_LEAFLET) await fb.route("https://unpkg.com/**", (r) => r.request().url().endsWith(".js") ? r.fulfill({ status: 200, contentType: "text/javascript", body: LEAFLET_STUB }) : r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await fb.goto("http://127.0.0.1:4174", { waitUntil: "domcontentloaded" });
+  await fb.waitForFunction(() => Boolean(window.L));
+  await fb.locator("#placeInput").fill("Thamel");
+  await fb.getByRole("button", { name: "Explore ↗" }).click();
+  await fb.locator(".cafe-name", { hasText: "Backup Brew" }).waitFor();
+  assert.equal(await fb.locator(".cafe-card").count(), 1, "non-cafe categories from the fallback are ignored");
+  assert.match(await fb.locator("#statusMessage").innerText(), /backup OpenStreetMap service.*incomplete/);
+
   assert.deepEqual(errors, [], "no uncaught page errors");
-  console.log("Feature tests passed: Roam Match ranking and explanations, no-data honesty, compare, keyboard, recent searches.");
+  console.log("Feature tests passed: Roam Match, no-data honesty, compare, keyboard, recent searches, table requests, backup-service fallback.");
 } catch (e) { failed = true; console.error(e); }
 finally { await browser.close(); server.close(); }
 process.exit(failed ? 1 : 0);

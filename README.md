@@ -64,6 +64,8 @@ The automated browser tests use mocked responses so they are deterministic and r
 
 - **Roam Match** — pick a goal (Study & work, Quiet, Socialising, Coffee & food, Outdoor seating, Hidden gems) and places are ranked by a transparent score. Every point comes from an OpenStreetMap tag the place carries (*Verified*, e.g. `internet_access=wlan`) or from a labelled inference (*Estimated*, e.g. "no brand tag, so probably independent"). Expand "why?" on any card to see the exact signals. A place with too little tagged data shows **No match data** instead of a guess. See [`recommend.js`](recommend.js).
 - **Compare** — add up to three places and see only the facts OpenStreetMap lists, side by side. "Not listed" means nobody has mapped it, not that the place lacks it.
+- **Request a table** — prepares a message (people, date, time, note) and hands it to the phone, WhatsApp (international numbers only) or website the café published in OpenStreetMap, plus an `.ics` calendar file. Roam is **not** a booking system and never says a table is booked; places with no listed contact say so.
+- **Backup data source** — if both Overpass servers are unreachable, Roam falls back to Nominatim's category search (up to 40 places) and labels the list as possibly incomplete. If that also fails, you get an error, never invented results.
 - **Recent searches** — your last five areas, stored only in this browser and clearable.
 
 Roam never shows invented ratings, reviews, photos or opening hours. Rating and review links open external map services.
