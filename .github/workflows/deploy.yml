@@ -31,11 +31,16 @@ jobs:
         run: |
           node --check app.js
           node --check recommend.js
+          node --check site.js
+          node --check tests/layout.mjs
+          node --check tests/links.mjs
           node --check scripts/daily-ai-improver.mjs
           node --check tests/browser-smoke.mjs
           node --check tests/browser-features.mjs
-      - name: Unit tests (recommendation engine)
-        run: node --test tests/recommend.test.mjs
+      - name: Unit and security tests
+        run: node --test tests/recommend.test.mjs tests/security.test.mjs
+      - name: Link, title, meta and asset check
+        run: node tests/links.mjs
       - name: Check required site files
         run: |
           test -s index.html
@@ -44,6 +49,10 @@ jobs:
           test -s README.md
           test -s tests/browser-smoke.mjs
           test -s recommend.js
+          test -s site.js
+          test -s privacy.html
+          test -s terms.html
+          test -s 404.html
       - name: Check page references local assets
         run: |
           grep -q 'href="styles.css"' index.html
@@ -70,6 +79,8 @@ jobs:
         run: node tests/browser-smoke.mjs
       - name: Run feature tests
         run: node tests/browser-features.mjs
+      - name: Run layout tests (no horizontal scroll, mobile menu, CSP)
+        run: node tests/layout.mjs
 
   deploy:
     if: github.event_name != 'pull_request'
@@ -88,10 +99,15 @@ jobs:
         uses: actions/checkout@v4
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+      - name: Assemble site (publish only the website, never tests or scripts)
+        run: |
+          mkdir _site
+          cp index.html privacy.html terms.html 404.html styles.css app.js recommend.js site.js logo.svg og-image.png manifest.webmanifest robots.txt sitemap.xml _site/
+          cp -r icons _site/icons
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
       # GitHub's artifact listing can lag behind a successful upload.
       # Wait before deploy-pages queries the artifact API.
       - name: Wait for Pages artifact to become visible

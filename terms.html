@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#5a2c16">
+  <title>Terms of use — Roam</title>
+  <meta name="description" content="Terms for using Roam: data comes from OpenStreetMap and may be incomplete, Roam does not take bookings, and there is no warranty.">
+  <link rel="canonical" href="https://dikshant-exe.github.io/cafe-finder/terms.html">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&family=Playfair+Display:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="legal-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Roam — home"><img class="brand-logo" src="logo.svg" alt="" width="36" height="36"><span>roam<span class="brand-dot">.</span></span></a>
+    <nav id="siteNav" class="site-nav" aria-label="Main"><a href="./#discover">Discover</a><a href="./#how">How it works</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
+    <a class="location-button" href="./">Open Roam</a>
+    <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="siteNav" aria-label="Open menu"><span></span></button>
+  </header>
+  <main id="main" class="legal">
+    <p class="eyebrow">LEGAL</p>
+    <h1>Terms of use</h1>
+    <p class="updated">Last updated 11 December 2026</p>
+    <p>By using Roam you agree to these terms. If you don’t agree, please don’t use the site.</p>
+    <h2>What Roam is</h2>
+    <p>Roam is a free tool that shows cafés and similar places from OpenStreetMap, ranks them with transparent rules, and helps you plan a visit. It is not a booking, delivery, review or payment service. There are no paid features and no refunds to give.</p>
+    <h2>Information may be wrong</h2>
+    <ul><li>Place data is written by volunteers. It can be missing, outdated or mistaken — including opening hours, phone numbers and websites.</li><li>“Open now” is calculated from the hours listed on OpenStreetMap and your device clock. It is an estimate; please confirm with the café.</li><li>“Roam Match” scores come from listed tags. “Estimated” signals are inferences, not facts.</li></ul>
+    <h2>Table requests</h2>
+    <p>Roam only prepares a message for you to send through the café’s own contact details. Roam cannot make or confirm a booking, and a café may decline or not reply.</p>
+    <h2>Reviews and ratings</h2>
+    <p>Roam shows none. Links to reviews open third-party services, which are responsible for their own content.</p>
+    <h2>Acceptable use</h2>
+    <p>Please don’t abuse the free public map services Roam relies on (for example, by scripting large numbers of requests). Don’t attempt to disrupt the site.</p>
+    <h2>Open data and open source</h2>
+    <p>Map data is © OpenStreetMap contributors, available under the <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Open Database Licence</a>. Roam’s source code is released under the MIT licence in <a href="https://github.com/dikshant-exe/cafe-finder" target="_blank" rel="noopener noreferrer">the repository</a>. Café names and logos belong to their owners; Roam is not affiliated with or endorsed by them.</p>
+    <h2>No warranty and liability</h2>
+    <p>Roam is provided “as is”, without warranties of any kind. To the extent allowed by law, the maintainer is not liable for losses arising from using the site, including a wasted trip to a closed café.</p>
+    <h2>Changes and contact</h2>
+    <p>These terms may change; the date above shows the latest version. Questions: open an issue on <a href="https://github.com/dikshant-exe/cafe-finder/issues" target="_blank" rel="noopener noreferrer">GitHub</a>. See also the <a href="privacy.html">Privacy page</a>.</p>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-main"><a class="brand footer-brand" href="./" aria-label="Roam — home"><img class="brand-logo" src="logo.svg" alt="" width="36" height="36"><span>roam<span class="brand-dot">.</span></span></a><p>Made for the next good cup. A personal open-source project by <a href="https://github.com/dikshant-exe" target="_blank" rel="noopener noreferrer">dikshant-exe</a>.</p></div>
+    <nav class="footer-links" aria-label="Footer"><a href="./">Home</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/dikshant-exe/cafe-finder/issues" target="_blank" rel="noopener noreferrer">Report a problem ↗</a><button type="button" id="deleteData" class="link-button">Delete my saved data</button></nav>
+    <p class="footer-copy">© <span id="year">2026</span> Dikshant Shrestha. Map data © OpenStreetMap contributors (ODbL).</p>
+  </footer>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script src="site.js"></script>
+</body>
+</html>

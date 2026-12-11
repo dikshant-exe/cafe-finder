@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#5a2c16">
+  <title>Privacy — Roam</title>
+  <meta name="description" content="How Roam handles your data: no accounts, no cookies, no analytics. What stays in your browser and which public services your browser contacts.">
+  <link rel="canonical" href="https://dikshant-exe.github.io/cafe-finder/privacy.html">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&family=Playfair+Display:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="legal-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Roam — home"><img class="brand-logo" src="logo.svg" alt="" width="36" height="36"><span>roam<span class="brand-dot">.</span></span></a>
+    <nav id="siteNav" class="site-nav" aria-label="Main"><a href="./#discover">Discover</a><a href="./#how">How it works</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
+    <a class="location-button" href="./">Open Roam</a>
+    <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="siteNav" aria-label="Open menu"><span></span></button>
+  </header>
+  <main id="main" class="legal">
+    <p class="eyebrow">LEGAL</p>
+    <h1>Privacy</h1>
+    <p class="updated">Last updated 11 December 2026</p>
+    <p>Roam is a free, static website. There are no accounts, no ads, no analytics and no cookies. This page explains exactly what happens to your information.</p>
+    <h2>What stays in your browser</h2>
+    <p>If you use these features, Roam stores small items in your browser’s local storage on your own device. They are never sent to a Roam server, because Roam has none.</p>
+    <ul><li><b>Saved places</b> — the OpenStreetMap IDs of places you save (<code>roam-saved-cafes</code>).</li><li><b>Recent searches</b> — your last five area names (<code>roam-recent-searches</code>).</li></ul>
+    <p>Delete both at any time with the button below, in the site footer, or by clearing your browser’s site data.</p>
+    <p><button type="button" id="deleteData2" class="btn">Delete my saved data</button></p>
+    <h2>Your location</h2>
+    <p>Roam asks for your device location only after you press <i>Use my location</i>, and you can refuse. Your coordinates are used to look up nearby cafés and are not stored by Roam.</p>
+    <h2>Services your browser contacts</h2>
+    <p>Because Roam has no server, your browser talks directly to the services below. They receive your IP address and the request itself, and each has its own privacy policy. When you search, the coordinates of the area (or of your location) are part of the request.</p>
+    <ul>
+      <li><b>OpenStreetMap</b> map tiles (<code>tile.openstreetmap.org</code>) and <b>Nominatim</b> (area search).</li>
+      <li><b>Overpass API</b> servers (<code>overpass-api.de</code>, <code>overpass.private.coffee</code>, <code>overpass.kumi.systems</code>) — find cafés near a point.</li>
+      <li><b>Photon</b> by Komoot (<code>photon.komoot.io</code>) — backup area and café search.</li>
+      <li><b>unpkg</b> — delivers the Leaflet map library. <b>Google Fonts</b> — delivers typefaces.</li>
+      <li><b>Wikidata / Wikimedia Commons</b> and <b>a café’s own website</b> — only when you open a place’s details, to look for its logo. That café’s website then sees your IP address.</li>
+      <li><b>GitHub Pages</b> hosts the site and may keep ordinary server logs.</li>
+    </ul>
+    <h2>Links that leave Roam</h2>
+    <p>Directions and review links open Google Maps; WhatsApp, phone, email, website and social links open those services. Roam does not control what they collect.</p>
+    <h2>Table requests</h2>
+    <p>The table-request form runs entirely in your browser. Roam does not store it or send it anywhere. Nothing is sent until <em>you</em> press Call, WhatsApp, a website link, or copy the message.</p>
+    <h2>Data about places</h2>
+    <p>Place details come from OpenStreetMap contributors and may be incomplete or out of date. Roam does not invent ratings, reviews, photos or hours.</p>
+    <h2>Questions or requests</h2>
+    <p>Open an issue at <a href="https://github.com/dikshant-exe/cafe-finder/issues" target="_blank" rel="noopener noreferrer">github.com/dikshant-exe/cafe-finder/issues</a>. Because Roam holds no personal data on any server, there is nothing for the maintainer to export or erase beyond what is in your own browser.</p>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-main"><a class="brand footer-brand" href="./" aria-label="Roam — home"><img class="brand-logo" src="logo.svg" alt="" width="36" height="36"><span>roam<span class="brand-dot">.</span></span></a><p>Made for the next good cup. A personal open-source project by <a href="https://github.com/dikshant-exe" target="_blank" rel="noopener noreferrer">dikshant-exe</a>.</p></div>
+    <nav class="footer-links" aria-label="Footer"><a href="./">Home</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/dikshant-exe/cafe-finder/issues" target="_blank" rel="noopener noreferrer">Report a problem ↗</a><button type="button" id="deleteData" class="link-button">Delete my saved data</button></nav>
+    <p class="footer-copy">© <span id="year">2026</span> Dikshant Shrestha. Map data © OpenStreetMap contributors (ODbL).</p>
+  </footer>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script src="site.js"></script>
+</body>
+</html>

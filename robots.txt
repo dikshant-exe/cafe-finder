@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://dikshant-exe.github.io/cafe-finder/sitemap.xml

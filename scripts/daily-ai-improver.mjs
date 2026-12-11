@@ -25,6 +25,9 @@ function validateLocal() {
     ["Recommendation unit tests", () => run("node", ["--test", "tests/recommend.test.mjs"])],
     ["Browser acceptance tests", () => run("node", ["tests/browser-smoke.mjs"])],
     ["Browser feature tests", () => run("node", ["tests/browser-features.mjs"])],
+    ["Layout, mobile and CSP tests", () => run("node", ["tests/layout.mjs"])],
+    ["Link and metadata check", () => run("node", ["tests/links.mjs"])],
+    ["Security tests", () => run("node", ["--test", "tests/security.test.mjs"])],
     ["Patch whitespace", () => run("git", ["diff", "--check"])]
   ];
   const failures = [];
