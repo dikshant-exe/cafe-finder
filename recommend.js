@@ -34,6 +34,52 @@
     return (end - start) / 60;
   }
 
+
+  /* Open-now from simple OSM opening_hours. Returns true/false, or null when the
+     value uses syntax Roam does not parse (holidays, months, sunrise...). Never guesses. */
+  var DAYS = { Mo: 0, Tu: 1, We: 2, Th: 3, Fr: 4, Sa: 5, Su: 6 };
+  function parseDays(spec) {
+    var out = [];
+    var parts = spec.split(",");
+    for (var i = 0; i < parts.length; i++) {
+      var m = parts[i].trim().match(/^(Mo|Tu|We|Th|Fr|Sa|Su)(?:-(Mo|Tu|We|Th|Fr|Sa|Su))?$/);
+      if (!m) return null;
+      var a = DAYS[m[1]], b = m[2] ? DAYS[m[2]] : a;
+      for (var d = a; ; d = (d + 1) % 7) { out.push(d); if (d === b) break; }
+    }
+    return out;
+  }
+  function openNow(opening, now) {
+    if (!opening) return null;
+    var text = String(opening).trim();
+    if (/^24\/7$/.test(text)) return true;
+    if (/PH|SH|sunrise|sunset|week|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|\[|\+|"|\|\|/.test(text)) return null;
+    var date = now || new Date();
+    var today = (date.getDay() + 6) % 7, minutes = date.getHours() * 60 + date.getMinutes();
+    var rules = text.split(";"), result = false, understood = false;
+    for (var i = 0; i < rules.length; i++) {
+      var rule = rules[i].trim();
+      if (!rule) continue;
+      var m = rule.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?)(?:\s*,\s*(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?)*)?\s*(off|closed|\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}(?:\s*,\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})*)$/i);
+      if (!m) return null;
+      var days = m[1] ? parseDays(m[1]) : [0, 1, 2, 3, 4, 5, 6];
+      if (!days) return null;
+      understood = true;
+      var yesterday = (today + 6) % 7;
+      if (/^(off|closed)$/i.test(m[2])) { if (days.indexOf(today) !== -1) result = false; continue; }
+      var ranges = m[2].split(",");
+      for (var r = 0; r < ranges.length; r++) {
+        var t = ranges[r].match(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/);
+        var start = +t[1] * 60 + +t[2], end = +t[3] * 60 + +t[4];
+        if (end <= start) {
+          if (days.indexOf(today) !== -1 && minutes >= start) result = true;
+          if (days.indexOf(yesterday) !== -1 && minutes < end) result = true;
+        } else if (days.indexOf(today) !== -1 && minutes >= start && minutes < end) result = true;
+      }
+    }
+    return understood ? result : null;
+  }
+
   /* Returns {score, max, signals:[{kind:"verified"|"estimated", text, points}]}. */
   function score(place, intent) {
     var t = place.tags || {};
@@ -116,7 +162,7 @@
     ];
   }
 
-  var api = { INTENTS: INTENTS, score: score, facts: facts, dailySpanHours: dailySpanHours };
+  var api = { INTENTS: INTENTS, score: score, facts: facts, dailySpanHours: dailySpanHours, openNow: openNow };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.RoamRecommend = api;
 })(typeof window !== "undefined" ? window : globalThis);

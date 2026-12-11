@@ -66,6 +66,9 @@ The automated browser tests use mocked responses so they are deterministic and r
 - **Compare** — add up to three places and see only the facts OpenStreetMap lists, side by side. "Not listed" means nobody has mapped it, not that the place lacks it.
 - **Request a table** — prepares a message (people, date, time, note) and hands it to the phone, WhatsApp (international numbers only) or website the café published in OpenStreetMap, plus an `.ics` calendar file. Roam is **not** a booking system and never says a table is booked; places with no listed contact say so.
 - **Backup data source** — if both Overpass servers are unreachable, Roam falls back to Nominatim's category search (up to 40 places) and labels the list as possibly incomplete. If that also fails, you get an error, never invented results.
+- **Open now** — a filter and badge computed from the place's listed `opening_hours` and your device clock. Hours Roam can't parse (holidays, sunrise, months) are never guessed: the card just says "Hours listed".
+- **Search radius** (1–5 km), **Surprise me** (picks a place that fits your selected goal), **Share search** (a link that reopens the same area, radius and goal).
+- **Service check** — if every data service fails, Roam tests tiles, Nominatim and both Overpass servers from *your* browser and shows which are reachable, so a blocked network or ad-blocker is visible instead of a vague error.
 - **Recent searches** — your last five areas, stored only in this browser and clearable.
 
 Roam never shows invented ratings, reviews, photos or opening hours. Rating and review links open external map services.

@@ -24,7 +24,8 @@ const NOMINATIM_URL="https://nominatim.openstreetmap.org/search";
 const PHOTON_URL="https://photon.komoot.io/api/";
 const NOMINATIM_TIMEOUT_MS=12000;
 const PHOTON_TIMEOUT_MS=9000;
-const SEARCH_RADIUS_METERS=3500;
+let SEARCH_RADIUS_METERS=3500;
+let lastSearch=null,searchCircle=null;
 const CORE_SERVER_TIMEOUT_S=15;
 const ENRICH_SERVER_TIMEOUT_S=20;
 const CLIENT_TIMEOUT_MARGIN_MS=4000;
@@ -228,16 +229,18 @@ function filteredCafes(){
   else if(activeFilter==="cafe")list=list.filter(c=>c.amenity==="cafe");
   else if(activeFilter==="coffee")list=list.filter(c=>c.amenity==="coffee_shop");
   else if(activeFilter==="restaurant")list=list.filter(c=>c.amenity==="restaurant");
+  else if(activeFilter==="open")list=list.filter(c=>Rec&&Rec.openNow(c.tags&&c.tags.opening_hours)===true);
   const mode=$("sortSelect").value;
   if(mode==="match"&&activeIntent)return list.sort((a,b)=>matchOf(b).percent-matchOf(a).percent||a.distance-b.distance);
   return list.sort((a,b)=>mode==="name"?a.name.localeCompare(b.name):a.distance-b.distance)
 }
 
+function pinIcon(selected){return L.divIcon?L.divIcon({className:"roam-pin-wrap",html:`<span class="roam-pin${selected?" selected":""}"></span>`,iconSize:[30,38],iconAnchor:[15,36],popupAnchor:[0,-30]}):undefined}
 function renderMarkers(fit){
   clearMarkers();
   if(!map)return;
   cafes.forEach(c=>{
-    const m=L.marker([c.lat,c.lon]).addTo(map);
+    const m=L.marker([c.lat,c.lon],pinIcon(c.id===activeCafeId)?{icon:pinIcon(c.id===activeCafeId),keyboard:false}:{}).addTo(map);
     m.bindPopup(`<strong>${escapeHtml(c.name)}</strong><br>${escapeHtml(c.kind)}<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}">Directions ↗</a>`);
     m.on("click",()=>selectCafe(c.id,false));
     markers.push(m);
@@ -292,17 +295,24 @@ function renderHistory(){
   const clear=$("clearHistory");if(clear)clear.addEventListener("click",()=>{try{localStorage.removeItem(HISTORY_KEY)}catch{}renderHistory()});
 }
 
+function openBadge(c){
+  if(!c.opening)return"";
+  const o=Rec?Rec.openNow(c.opening):null;
+  if(o===true)return'<span class="cafe-tag tag-open" title="Based on the hours listed in OpenStreetMap and your device clock">● Open now</span>';
+  if(o===false)return'<span class="cafe-tag tag-closed" title="Based on the hours listed in OpenStreetMap and your device clock">Closed now</span>';
+  return'<span class="cafe-tag">Hours listed</span>';
+}
 function cardHtml(c){
   const isSaved=saved.has(c.id);
   const icon=c.amenity==="restaurant"?"🍽":c.amenity==="coffee_shop"?"☕":"♨";
-  return `<article class="cafe-card ${activeCafeId===c.id?"active":""}" data-id="${escapeHtml(c.id)}" tabindex="0" role="button" aria-label="Show ${escapeHtml(c.name)} on map"><div class="cafe-icon" aria-hidden="true">${icon}</div><div class="cafe-info"><h3 class="cafe-name">${escapeHtml(c.name)}</h3><p class="cafe-address">${escapeHtml(c.address)}</p><div class="cafe-tags"><span class="cafe-tag">${escapeHtml(c.kind)}</span>${c.cuisine?`<span class="cafe-tag">${escapeHtml(c.cuisine.replace(/;/g,", "))}</span>`:""}${c.opening?'<span class="cafe-tag">Hours listed</span>':""}</div>${matchHtml(c)}<div class="cafe-actions"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name+" "+c.address)}" target="_blank" rel="noopener noreferrer">Reviews & details ↗</a><a href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener noreferrer">Directions ↗</a>${c.website?`<a href="${escapeHtml(c.website)}" target="_blank" rel="noopener noreferrer">Website ↗</a>`:""}<button type="button" class="reserve-toggle">Request a table</button><button type="button" class="compare-toggle" aria-pressed="${compareIds.has(c.id)}">${compareIds.has(c.id)?"✓ Comparing":"+ Compare"}</button></div></div><div><button class="save-button ${isSaved?"saved":""}" type="button" aria-label="${isSaved?"Remove saved place":"Save place"}" title="Save place">${isSaved?"♥":"♡"}</button><div class="cafe-distance">${distanceLabel(c.distance)}</div></div></article>`;
+  return `<article class="cafe-card ${activeCafeId===c.id?"active":""}" data-id="${escapeHtml(c.id)}" tabindex="0" role="button" aria-label="Show ${escapeHtml(c.name)} on map"><div class="cafe-icon" aria-hidden="true">${icon}</div><div class="cafe-info"><h3 class="cafe-name">${escapeHtml(c.name)}</h3><p class="cafe-address">${escapeHtml(c.address)}</p><div class="cafe-tags"><span class="cafe-tag">${escapeHtml(c.kind)}</span>${c.cuisine?`<span class="cafe-tag">${escapeHtml(c.cuisine.replace(/;/g,", "))}</span>`:""}${openBadge(c)}</div>${matchHtml(c)}<div class="cafe-actions"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name+" "+c.address)}" target="_blank" rel="noopener noreferrer">Reviews & details ↗</a><a href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener noreferrer">Directions ↗</a>${c.website?`<a href="${escapeHtml(c.website)}" target="_blank" rel="noopener noreferrer">Website ↗</a>`:""}<button type="button" class="reserve-toggle">Request a table</button><button type="button" class="compare-toggle" aria-pressed="${compareIds.has(c.id)}">${compareIds.has(c.id)?"✓ Comparing":"+ Compare"}</button></div></div><div><button class="save-button ${isSaved?"saved":""}" type="button" aria-label="${isSaved?"Remove saved place":"Save place"}" title="Save place">${isSaved?"♥":"♡"}</button><div class="cafe-distance">${distanceLabel(c.distance)}</div></div></article>`;
 }
 
 function renderList(){
   const list=filteredCafes();
   $("resultCount").textContent=cafes.length?list.length+" places shown":(hasSearched?"No places found":"Ready when you are");
   $("panelCount").textContent=list.length+" "+(list.length===1?"result":"results");
-  $("resultMeta").textContent=cafes.length?"Within 3.5 km · Community-mapped place data":"Choose a location to see nearby cafés.";
+  $("resultMeta").textContent=cafes.length?"Within "+(SEARCH_RADIUS_METERS/1000)+" km · Community-mapped place data":"Choose a location to see nearby cafés.";
   if(!list.length){
     let emptyHtml;
     if(activeFilter==="restaurant"&&restaurantsUnavailable&&hasSearched){
@@ -337,6 +347,7 @@ function selectCafe(id,openPopup){
   renderList();
   if(!map)return;
   map.panTo([c.lat,c.lon]);
+  markers.forEach((mk,i)=>{if(mk.setIcon&&pinIcon(false))mk.setIcon(pinIcon(cafes[i]&&cafes[i].id===id))});
   const m=markers[cafes.findIndex(x=>x.id===id)];
   if(m&&openPopup)m.openPopup();
 }
@@ -376,12 +387,15 @@ async function discover(lat,lon,label){
   discoveryController=new AbortController();
   const{signal}=discoveryController;
   restaurantsUnavailable=false;
+  lastSearch={lat,lon,label};
   status("Finding cafés around "+label+"…");
   $("cafeList").innerHTML='<div class="loading-state"><div class="spinner"></div>Finding places around you…</div>';
   $("resultCount").textContent="Searching…";
   $("panelCount").textContent="Searching";
   if(map){
     if(userMarker)map.removeLayer(userMarker);
+    if(searchCircle)map.removeLayer(searchCircle);
+    if(L.circle)searchCircle=L.circle([lat,lon],{radius:SEARCH_RADIUS_METERS,color:"#c9622f",weight:1.5,dashArray:"6 6",fillColor:"#c9622f",fillOpacity:.05,interactive:false}).addTo(map);
     userMarker=L.circleMarker([lat,lon],{radius:7,color:"#fff",weight:3,fillColor:"#df8b60",fillOpacity:1}).bindPopup("Selected search area").addTo(map);
     map.setView([lat,lon],14);
   }
@@ -443,6 +457,7 @@ async function discover(lat,lon,label){
     console.warn("Roam: Overpass request failed",e.failures||e);
     showError("We couldn’t load nearby places just now. "+friendlyOverpassError(e.failures||[]),()=>discover(lat,lon,label));
     status("Café data is temporarily unavailable. Please try again.");
+    runServiceCheck();
     $("resultCount").textContent="Search failed";
     $("panelCount").textContent="Unavailable";
   }
@@ -672,6 +687,61 @@ function renderReserveActions(){
 document.querySelectorAll("#reserveForm input,#reserveForm select,#reserveForm textarea").forEach(el=>el.addEventListener("input",renderReserveActions));
 $("rsvClose").addEventListener("click",()=>$("reserveDialog").close?$("reserveDialog").close():$("reserveDialog").removeAttribute("open"));
 
+/* ---- Surprise me, share link, radius ---- */
+function surpriseMe(){
+  const list=filteredCafes();
+  if(!list.length){status("Search an area first, then Roam can pick a place for you.");return}
+  const pool=activeIntent?list.filter(c=>matchOf(c).enoughData&&matchOf(c).percent>0):list;
+  const pick=(pool.length?pool:list)[Math.floor(Math.random()*(pool.length?pool.length:list.length))];
+  selectCafe(pick.id,true);
+  status("Roam picked "+pick.name+(activeIntent?" — a fit for “"+Rec.INTENTS[activeIntent].label+"” based on its OpenStreetMap tags.":"."));
+  const card=document.querySelector(`.cafe-card[data-id="${CSS.escape(pick.id)}"]`);
+  if(card){card.scrollIntoView({block:"nearest",behavior:"smooth"});card.focus({preventScroll:true})}
+}
+async function shareSearch(){
+  if(!lastSearch||lastSearch.label==="your current location"){status("Search a named area first, then you can share the link.");return}
+  const params=new URLSearchParams({q:lastSearch.label,r:String(SEARCH_RADIUS_METERS/1000)});
+  if(activeIntent)params.set("i",activeIntent);
+  const url=location.origin+location.pathname+"#"+params.toString();
+  try{await navigator.clipboard.writeText(url);status("Link copied — anyone can open this exact search.")}catch{status("Copy this link: "+url)}
+}
+function applyHash(){
+  const p=new URLSearchParams(location.hash.replace(/^#/,""));
+  const r=parseFloat(p.get("r"));
+  if([1,2,3.5,5].includes(r)){SEARCH_RADIUS_METERS=r*1000;$("radiusSelect").value=String(r)}
+  const i=p.get("i");if(i&&Rec&&Rec.INTENTS[i])setIntent(i);
+  const q=p.get("q");if(q){$("placeInput").value=q;searchPlace(q)}
+}
+$("radiusSelect").addEventListener("change",()=>{
+  SEARCH_RADIUS_METERS=Math.round(parseFloat($("radiusSelect").value)*1000);
+  if(lastSearch)discover(lastSearch.lat,lastSearch.lon,lastSearch.label);
+});
+$("surpriseButton").addEventListener("click",surpriseMe);
+$("shareButton").addEventListener("click",shareSearch);
+
+/* ---- On-screen service check: runs after a failed search so the cause is visible ---- */
+async function probe(name,url){
+  const t0=performance.now(),c=new AbortController(),timer=setTimeout(()=>c.abort(),8000);
+  try{const r=await fetch(url,{signal:c.signal,cache:"no-store"});return{name,ok:r.ok,detail:r.ok?"reachable ("+Math.round(performance.now()-t0)+" ms)":"HTTP "+r.status}}
+  catch(e){return{name,ok:false,detail:e&&e.name==="AbortError"?"no answer in 8 s":"blocked or offline (browser could not connect)"}}
+  finally{clearTimeout(timer)}
+}
+async function runServiceCheck(){
+  const host=$("cafeList");
+  const box=document.createElement("details");box.className="service-check";box.open=true;
+  box.innerHTML="<summary>Service check — what your browser can reach</summary><p class=\"match-note\">Testing…</p>";
+  host.appendChild(box);
+  const rows=await Promise.all([
+    probe("Map tiles (OpenStreetMap)","https://tile.openstreetmap.org/0/0/0.png"),
+    probe("Nominatim (area search)","https://nominatim.openstreetmap.org/status"),
+    probe("Overpass · overpass-api.de","https://overpass-api.de/api/status"),
+    probe("Overpass · kumi.systems","https://overpass.kumi.systems/api/status")
+  ]);
+  if(!document.contains(box))return;
+  box.innerHTML="<summary>Service check — what your browser can reach</summary><ul>"+rows.map(r=>`<li class="${r.ok?"ok":"bad"}"><b>${r.ok?"✓":"✕"}</b> ${escapeHtml(r.name)} <span>${escapeHtml(r.detail)}</span></li>`).join("")+"</ul><p class=\"match-note\">If the Overpass lines show “blocked”, an ad/tracker blocker, VPN or network filter is stopping them — try allowing this site, or another network.</p>";
+}
+
 document.querySelectorAll("[data-intent]").forEach(b=>b.addEventListener("click",()=>setIntent(b.dataset.intent)));
 renderHistory();
 initMap();
+if(location.hash.length>1)applyHash();
