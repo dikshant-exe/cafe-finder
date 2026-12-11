@@ -2,13 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101713">
+  <meta name="theme-color" content="#5a2c16">
   <meta name="description" content="Discover independent cafés around you. Explore places, compare details and save your next coffee stop.">
   <title>Roam — Find your next café</title>
   <link rel="preconnect" href="https://unpkg.com"><link rel="preconnect" href="https://tile.openstreetmap.org">
   <link rel="preconnect" href="https://nominatim.openstreetmap.org" crossorigin><link rel="preconnect" href="https://photon.komoot.io" crossorigin>
   <link rel="preconnect" href="https://overpass-api.de" crossorigin><link rel="preconnect" href="https://overpass.kumi.systems" crossorigin>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&family=Playfair+Display:wght@500;600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -59,6 +61,22 @@
       <p class="data-note">Place information is community-maintained OpenStreetMap data: nearby places come from the Overpass API and area search uses Nominatim and Photon. Ratings and reviews are opened through external map services when available; Roam never invents venues, ratings or reviews.</p>
     </section>
   </main>
+  <dialog id="reserveDialog" class="reserve-dialog" aria-labelledby="reserveTitle">
+    <form id="reserveForm" method="dialog" onsubmit="return false">
+      <div class="compare-head"><h3 id="reserveTitle">Request a table</h3><button type="button" id="rsvClose" aria-label="Close">✕</button></div>
+      <p class="match-note">Roam doesn’t take bookings and can’t confirm a table. It prepares your request and sends it through the contact the café published itself.</p>
+      <div class="rsv-grid">
+        <label>Your name<input id="rsvName" autocomplete="name" maxlength="60"></label>
+        <label>People<input id="rsvParty" type="number" min="1" max="20" value="2"></label>
+        <label>Date<input id="rsvDate" type="date"></label>
+        <label>Time<input id="rsvTime" type="time" value="10:00"></label>
+      </div>
+      <label class="rsv-wide">Note (optional)<textarea id="rsvNote" rows="2" maxlength="200" placeholder="Window seat, allergies, laptop-friendly…"></textarea></label>
+      <p class="rsv-preview" id="rsvPreview"></p>
+      <div class="rsv-actions" id="rsvActions"></div>
+      <p class="match-note" id="rsvContact"></p>
+    </form>
+  </dialog>
   <footer><a class="brand footer-brand" href="#"><span class="brand-symbol">r.</span><span>roam<span class="brand-dot">.</span></span></a><span>Made for the next good cup.</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap attribution ↗</a></footer>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script><script src="recommend.js"></script><script src="app.js"></script>
 </body></html>

@@ -187,6 +187,24 @@ async function fetchPlaces(query,allowedAmenities,signal,clientTimeoutMs){
   throw err;
 }
 
+/* Fallback when both Overpass servers fail: Nominatim's category search is an
+   independent public service that also serves OpenStreetMap data. It returns a
+   smaller set (<=40 places), so the UI says so. One request per user action. */
+async function nominatimPlaces(lat,lon,signal){
+  const dLat=SEARCH_RADIUS_METERS/111320,dLon=SEARCH_RADIUS_METERS/(111320*Math.max(.2,Math.cos(lat*Math.PI/180)));
+  const url=new URL(NOMINATIM_URL);
+  url.search=new URLSearchParams({q:"cafe",format:"jsonv2",limit:"40",bounded:"1",extratags:"1",viewbox:[lon-dLon,lat+dLat,lon+dLon,lat-dLat].join(",")}).toString();
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),NOMINATIM_TIMEOUT_MS),abort=()=>controller.abort();
+  signal.addEventListener("abort",abort,{once:true});
+  try{
+    const response=await fetch(url,{signal:controller.signal});
+    if(!response.ok)throw new Error("HTTP "+response.status);
+    const rows=await response.json();
+    if(!Array.isArray(rows))throw new Error("unexpected response");
+    return rows.filter(r=>r&&r.class==="amenity"&&(r.type==="cafe"||r.type==="coffee_shop")&&r.osm_type&&r.osm_id).map(r=>mapElement({type:r.osm_type,id:r.osm_id,lat:parseFloat(r.lat),lon:parseFloat(r.lon),tags:{...(r.extratags||{}),amenity:r.type,name:r.name||(r.display_name||"").split(",")[0]}},["cafe","coffee_shop"])).filter(Boolean);
+  }finally{clearTimeout(timer);signal.removeEventListener("abort",abort)}
+}
+
 function describeFailures(failures){
   const parts=(failures||[]).map(f=>(f.host?f.host+": ":"")+(f.detail||f.kind)).filter(Boolean);
   return parts.length?" ("+parts.slice(0,3).join(" · ")+")":"";
@@ -277,7 +295,7 @@ function renderHistory(){
 function cardHtml(c){
   const isSaved=saved.has(c.id);
   const icon=c.amenity==="restaurant"?"🍽":c.amenity==="coffee_shop"?"☕":"♨";
-  return `<article class="cafe-card ${activeCafeId===c.id?"active":""}" data-id="${escapeHtml(c.id)}" tabindex="0" role="button" aria-label="Show ${escapeHtml(c.name)} on map"><div class="cafe-icon" aria-hidden="true">${icon}</div><div class="cafe-info"><h3 class="cafe-name">${escapeHtml(c.name)}</h3><p class="cafe-address">${escapeHtml(c.address)}</p><div class="cafe-tags"><span class="cafe-tag">${escapeHtml(c.kind)}</span>${c.cuisine?`<span class="cafe-tag">${escapeHtml(c.cuisine.replace(/;/g,", "))}</span>`:""}${c.opening?'<span class="cafe-tag">Hours listed</span>':""}</div>${matchHtml(c)}<div class="cafe-actions"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name+" "+c.address)}" target="_blank" rel="noopener noreferrer">Reviews & details ↗</a><a href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener noreferrer">Directions ↗</a>${c.website?`<a href="${escapeHtml(c.website)}" target="_blank" rel="noopener noreferrer">Website ↗</a>`:""}<button type="button" class="compare-toggle" aria-pressed="${compareIds.has(c.id)}">${compareIds.has(c.id)?"✓ Comparing":"+ Compare"}</button></div></div><div><button class="save-button ${isSaved?"saved":""}" type="button" aria-label="${isSaved?"Remove saved place":"Save place"}" title="Save place">${isSaved?"♥":"♡"}</button><div class="cafe-distance">${distanceLabel(c.distance)}</div></div></article>`;
+  return `<article class="cafe-card ${activeCafeId===c.id?"active":""}" data-id="${escapeHtml(c.id)}" tabindex="0" role="button" aria-label="Show ${escapeHtml(c.name)} on map"><div class="cafe-icon" aria-hidden="true">${icon}</div><div class="cafe-info"><h3 class="cafe-name">${escapeHtml(c.name)}</h3><p class="cafe-address">${escapeHtml(c.address)}</p><div class="cafe-tags"><span class="cafe-tag">${escapeHtml(c.kind)}</span>${c.cuisine?`<span class="cafe-tag">${escapeHtml(c.cuisine.replace(/;/g,", "))}</span>`:""}${c.opening?'<span class="cafe-tag">Hours listed</span>':""}</div>${matchHtml(c)}<div class="cafe-actions"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name+" "+c.address)}" target="_blank" rel="noopener noreferrer">Reviews & details ↗</a><a href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener noreferrer">Directions ↗</a>${c.website?`<a href="${escapeHtml(c.website)}" target="_blank" rel="noopener noreferrer">Website ↗</a>`:""}<button type="button" class="reserve-toggle">Request a table</button><button type="button" class="compare-toggle" aria-pressed="${compareIds.has(c.id)}">${compareIds.has(c.id)?"✓ Comparing":"+ Compare"}</button></div></div><div><button class="save-button ${isSaved?"saved":""}" type="button" aria-label="${isSaved?"Remove saved place":"Save place"}" title="Save place">${isSaved?"♥":"♡"}</button><div class="cafe-distance">${distanceLabel(c.distance)}</div></div></article>`;
 }
 
 function renderList(){
@@ -305,6 +323,7 @@ function renderList(){
     card.addEventListener("click",e=>{if(e.target.closest("a")||e.target.closest(".save-button"))return;activate()});
     card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activate()}});
     card.querySelector(".save-button").addEventListener("click",e=>{e.stopPropagation();toggleSaved(card.dataset.id)});
+    card.querySelector(".reserve-toggle").addEventListener("click",e=>{e.stopPropagation();openReserve(card.dataset.id)});
     card.querySelector(".compare-toggle").addEventListener("click",e=>{e.stopPropagation();toggleCompare(card.dataset.id)});
     card.querySelector(".match-box")?.addEventListener("click",e=>e.stopPropagation());
   });
@@ -370,7 +389,17 @@ async function discover(lat,lon,label){
     /* Phase 1 — lean core query: cafés and coffee shops. This is the query
        the product depends on, so it is kept light enough to finish well
        inside the public instance's server-side time budget. */
-    const core=await fetchPlaces(coreQuery(lat,lon),["cafe","coffee_shop"],signal,CORE_SERVER_TIMEOUT_S*1000+CLIENT_TIMEOUT_MARGIN_MS);
+    let core,usedFallback=false;
+    try{
+      core=await fetchPlaces(coreQuery(lat,lon),["cafe","coffee_shop"],signal,CORE_SERVER_TIMEOUT_S*1000+CLIENT_TIMEOUT_MARGIN_MS);
+    }catch(primaryError){
+      if(id!==sequence||primaryError.name==="AbortError"||signal.aborted)throw primaryError;
+      console.warn("Roam: Overpass failed, trying Nominatim category search",primaryError.failures||primaryError);
+      let fallback=[];
+      try{fallback=await nominatimPlaces(lat,lon,signal)}catch(fallbackError){if(fallbackError.name==="AbortError")throw fallbackError;console.warn("Roam: Nominatim fallback failed",fallbackError)}
+      if(!fallback.length)throw primaryError;
+      core=fallback;usedFallback=true;
+    }
     if(id!==sequence)return;
     cafes=core.map(c=>({...c,distance:distanceKm([lat,lon],[c.lat,c.lon])}));
     hasSearched=true;
@@ -379,6 +408,7 @@ async function discover(lat,lon,label){
     renderList();
     $("sectionTitle").textContent="Cafés near "+label.split(",")[0];
     if(label&&label!=="your current location")remember(label);
+    if(usedFallback){status("Showing "+cafes.length+" cafés from a backup OpenStreetMap service because the main one is unreachable. The list may be incomplete.");$("resultMeta").textContent="Backup service · up to 40 places · may be incomplete";return}
     if(cafes.length)status("Found "+cafes.length+" mapped places near "+label+". Select one to explore.");
     else status("No cafés were mapped near "+label+". Try a nearby neighbourhood.");
 
@@ -597,6 +627,50 @@ $("searchForm").addEventListener("submit",e=>{e.preventDefault();searchPlace($("
 document.querySelectorAll("[data-place]").forEach(b=>b.addEventListener("click",()=>{$("placeInput").value=b.dataset.place;searchPlace(b.dataset.place)}));
 document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{activeFilter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderList()}));
 $("sortSelect").addEventListener("change",renderList);
+
+/* ---- Table requests: honest by design ----
+   Roam is not a booking system and has no agreement with any café. It prepares
+   a request and hands it to the contact details the café itself published in
+   OpenStreetMap (phone / website). It never claims a table is booked. */
+let reserveFor=null;
+function phoneDigits(p){const t=String(p||"").split(/[;,]/)[0].trim();const plus=t.startsWith("+");const d=t.replace(/\D/g,"");return d.length>=6?{tel:(plus?"+":"")+d,intl:plus?d:null}:null}
+function reserveMessage(c,f){
+  const when=f.date?new Date(f.date+"T"+(f.time||"12:00")).toLocaleString([], {weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"}):"";
+  return `Hello ${c.name}, I'd like to request a table for ${f.party} ${f.party==1?"person":"people"}${when?" on "+when:""}${f.name?" under the name "+f.name:""}.${f.note?" "+f.note:""} Could you please let me know if that works? Thank you!`;
+}
+function icsFor(c,f){
+  const start=new Date(f.date+"T"+(f.time||"12:00")),end=new Date(start.getTime()+90*60000);
+  const fmt=d=>d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"T"+String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+"00";
+  const esc=v=>String(v).replace(/[\\;,]/g,m=>"\\"+m).replace(/\n/g," ");
+  return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Roam//EN","BEGIN:VEVENT","UID:"+Date.now()+"@roam","DTSTAMP:"+new Date().toISOString().replace(/[-:]|\.\d{3}/g,""),"DTSTART:"+fmt(start),"DTEND:"+fmt(end),"SUMMARY:"+esc("Coffee at "+c.name+" (requested, unconfirmed)"),"LOCATION:"+esc(c.address),"END:VEVENT","END:VCALENDAR"].join("\r\n");
+}
+function openReserve(id){
+  const c=cafes.find(x=>x.id===id),dlg=$("reserveDialog");
+  if(!c||!dlg)return;
+  reserveFor=c;
+  $("reserveTitle").textContent="Request a table at "+c.name;
+  const today=new Date(),iso=today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
+  $("rsvDate").min=iso;if(!$("rsvDate").value)$("rsvDate").value=iso;
+  renderReserveActions();
+  if(dlg.showModal)dlg.showModal();else dlg.setAttribute("open","");
+}
+function reserveForm(){return{name:$("rsvName").value.trim(),date:$("rsvDate").value,time:$("rsvTime").value,party:Math.max(1,Math.min(20,parseInt($("rsvParty").value,10)||2)),note:$("rsvNote").value.trim()}}
+function renderReserveActions(){
+  const c=reserveFor;if(!c)return;
+  const f=reserveForm(),msg=reserveMessage(c,f),ph=phoneDigits(c.phone),acts=[];
+  if(ph)acts.push(`<a class="btn" href="tel:${escapeHtml(ph.tel)}">Call ${escapeHtml(c.phone.split(/[;,]/)[0])}</a>`);
+  if(ph&&ph.intl)acts.push(`<a class="btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/${ph.intl}?text=${encodeURIComponent(msg)}">Message on WhatsApp</a>`);
+  if(c.website)acts.push(`<a class="btn" target="_blank" rel="noopener noreferrer" href="${escapeHtml(c.website)}">Open their website</a>`);
+  acts.push('<button type="button" class="btn" id="rsvCopy">Copy message</button>');
+  if(f.date)acts.push('<button type="button" class="btn" id="rsvIcs">Add to calendar</button>');
+  $("rsvPreview").textContent=msg;
+  $("rsvActions").innerHTML=acts.join("");
+  $("rsvContact").textContent=ph||c.website?"Contact details below come from this place’s OpenStreetMap listing.":"No phone or website is listed for this place on OpenStreetMap, so Roam can’t reach them. Copy the message or add it to your calendar.";
+  const copy=$("rsvCopy");if(copy)copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(msg);copy.textContent="Copied ✓"}catch{copy.textContent="Select the text above to copy"}});
+  const ics=$("rsvIcs");if(ics)ics.addEventListener("click",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([icsFor(c,f)],{type:"text/calendar"}));a.download="coffee-request.ics";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+}
+document.querySelectorAll("#reserveForm input,#reserveForm select,#reserveForm textarea").forEach(el=>el.addEventListener("input",renderReserveActions));
+$("rsvClose").addEventListener("click",()=>$("reserveDialog").close?$("reserveDialog").close():$("reserveDialog").removeAttribute("open"));
 
 document.querySelectorAll("[data-intent]").forEach(b=>b.addEventListener("click",()=>setIntent(b.dataset.intent)));
 renderHistory();
