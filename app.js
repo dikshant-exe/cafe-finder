@@ -43,6 +43,11 @@ let activeFilter="all";
 let hasSearched=false;
 let restaurantsUnavailable=false;
 let lastGoodEndpoint=null;
+let activeIntent=null;
+const compareIds=new Set();
+const HISTORY_KEY="roam-recent-searches";
+const Rec=window.RoamRecommend;
+function matchOf(c){return activeIntent&&Rec?Rec.score(c,activeIntent):null}
 
 function loadSaved(){try{const value=JSON.parse(localStorage.getItem("roam-saved-cafes")||"[]");return new Set(Array.isArray(value)?value.filter(x=>typeof x==="string"):[])}catch{return new Set()}}
 const saved=loadSaved();
@@ -101,7 +106,8 @@ function mapElement(e,allowedAmenities){
     website:safeHttpUrl(t.website||t["contact:website"])||"",
     phone:t.phone||t["contact:phone"]||"",
     outdoor:t.outdoor_seating||"",
-    wheelchair:t.wheelchair||""
+    wheelchair:t.wheelchair||"",
+    tags:t
   }
 }
 
@@ -204,7 +210,9 @@ function filteredCafes(){
   else if(activeFilter==="cafe")list=list.filter(c=>c.amenity==="cafe");
   else if(activeFilter==="coffee")list=list.filter(c=>c.amenity==="coffee_shop");
   else if(activeFilter==="restaurant")list=list.filter(c=>c.amenity==="restaurant");
-  return list.sort((a,b)=>$("sortSelect").value==="name"?a.name.localeCompare(b.name):a.distance-b.distance)
+  const mode=$("sortSelect").value;
+  if(mode==="match"&&activeIntent)return list.sort((a,b)=>matchOf(b).percent-matchOf(a).percent||a.distance-b.distance);
+  return list.sort((a,b)=>mode==="name"?a.name.localeCompare(b.name):a.distance-b.distance)
 }
 
 function renderMarkers(fit){
@@ -220,10 +228,56 @@ function renderMarkers(fit){
   if(userMarker)userMarker.addTo(map);
 }
 
+/* ---- Roam Match: transparent, tag-based recommendations ---- */
+function matchHtml(c){
+  const m=matchOf(c);
+  if(!m)return"";
+  if(!m.enoughData)return `<div class="match-box"><span class="match-badge match-none">No match data</span><p class="match-note">OpenStreetMap lists too little about this place to judge “${escapeHtml(Rec.INTENTS[m.intent].label)}”. Roam won’t guess.</p></div>`;
+  const rows=m.signals.map(x=>`<li class="${x.kind}"><b>${x.kind==="verified"?"Verified":"Estimated"}</b> ${escapeHtml(x.text)} <span>${x.points>0?"+":""}${x.points}</span></li>`).join("");
+  return `<details class="match-box"><summary><span class="match-badge">${m.percent}% match</span> <span class="match-why">${escapeHtml(Rec.INTENTS[m.intent].label)} · why?</span></summary><ul class="match-signals">${rows}</ul><p class="match-note">Score = sum of signals from OpenStreetMap tags. “Estimated” signals are inferences, not facts.</p></details>`;
+}
+function setIntent(intent){
+  activeIntent=activeIntent===intent?null:intent;
+  document.querySelectorAll("[data-intent]").forEach(b=>{const on=b.dataset.intent===activeIntent;b.classList.toggle("active",on);b.setAttribute("aria-pressed",on)});
+  $("sortSelect").value=activeIntent?"match":"distance";
+  renderList();
+}
+function renderCompare(){
+  const panel=$("comparePanel");
+  const picked=cafes.filter(c=>compareIds.has(c.id));
+  if(!picked.length){panel.hidden=true;panel.innerHTML="";return}
+  panel.hidden=false;
+  const head=picked.map(c=>`<th scope="col">${escapeHtml(c.name)}<br><small>${distanceLabel(c.distance)}</small></th>`).join("");
+  const labels=Rec.facts(picked[0]).map(r=>r[0]);
+  const body=labels.map((label,i)=>`<tr><th scope="row">${escapeHtml(label)}</th>${picked.map(c=>{const v=Rec.facts(c)[i][1];return `<td class="${v==="Not listed"?"unlisted":""}">${escapeHtml(v)}</td>`}).join("")}</tr>`).join("");
+  panel.innerHTML=`<div class="compare-head"><h3>Compare (${picked.length}/3)</h3><button type="button" id="clearCompare">Clear</button></div><div class="compare-scroll"><table><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div><p class="match-note">Only facts present in OpenStreetMap are shown. “Not listed” means nobody has mapped it — not that the place lacks it.</p>`;
+  $("clearCompare").addEventListener("click",()=>{compareIds.clear();renderList()});
+}
+function toggleCompare(id){
+  if(compareIds.has(id))compareIds.delete(id);
+  else if(compareIds.size>=3){status("You can compare up to three places. Remove one first.");return}
+  else compareIds.add(id);
+  renderList();
+}
+function loadHistory(){try{const v=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");return Array.isArray(v)?v.filter(x=>typeof x==="string").slice(0,5):[]}catch{return[]}}
+function remember(label){
+  const next=[label,...loadHistory().filter(x=>x!==label)].slice(0,5);
+  try{localStorage.setItem(HISTORY_KEY,JSON.stringify(next))}catch{}
+  renderHistory();
+}
+function renderHistory(){
+  const box=$("recentSearches"),items=loadHistory();
+  if(!box)return;
+  box.hidden=!items.length;
+  box.innerHTML=items.length?"<span>RECENT:</span>"+items.map(x=>`<button type="button" data-recent="${escapeHtml(x)}">${escapeHtml(x.split(",")[0])}</button>`).join("")+'<button type="button" id="clearHistory" class="link-button">Clear</button>':"";
+  box.querySelectorAll("[data-recent]").forEach(b=>b.addEventListener("click",()=>{$("placeInput").value=b.dataset.recent;searchPlace(b.dataset.recent)}));
+  const clear=$("clearHistory");if(clear)clear.addEventListener("click",()=>{try{localStorage.removeItem(HISTORY_KEY)}catch{}renderHistory()});
+}
+
 function cardHtml(c){
   const isSaved=saved.has(c.id);
   const icon=c.amenity==="restaurant"?"🍽":c.amenity==="coffee_shop"?"☕":"♨";
-  return `<article class="cafe-card ${activeCafeId===c.id?"active":""}" data-id="${escapeHtml(c.id)}" tabindex="0" role="button" aria-label="Show ${escapeHtml(c.name)} on map"><div class="cafe-icon" aria-hidden="true">${icon}</div><div class="cafe-info"><h3 class="cafe-name">${escapeHtml(c.name)}</h3><p class="cafe-address">${escapeHtml(c.address)}</p><div class="cafe-tags"><span class="cafe-tag">${escapeHtml(c.kind)}</span>${c.cuisine?`<span class="cafe-tag">${escapeHtml(c.cuisine.replace(/;/g,", "))}</span>`:""}${c.opening?'<span class="cafe-tag">Hours listed</span>':""}</div><div class="cafe-actions"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name+" "+c.address)}" target="_blank" rel="noopener noreferrer">Reviews & details ↗</a><a href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener noreferrer">Directions ↗</a>${c.website?`<a href="${escapeHtml(c.website)}" target="_blank" rel="noopener noreferrer">Website ↗</a>`:""}</div></div><div><button class="save-button ${isSaved?"saved":""}" type="button" aria-label="${isSaved?"Remove saved place":"Save place"}" title="Save place">${isSaved?"♥":"♡"}</button><div class="cafe-distance">${distanceLabel(c.distance)}</div></div></article>`;
+  return `<article class="cafe-card ${activeCafeId===c.id?"active":""}" data-id="${escapeHtml(c.id)}" tabindex="0" role="button" aria-label="Show ${escapeHtml(c.name)} on map"><div class="cafe-icon" aria-hidden="true">${icon}</div><div class="cafe-info"><h3 class="cafe-name">${escapeHtml(c.name)}</h3><p class="cafe-address">${escapeHtml(c.address)}</p><div class="cafe-tags"><span class="cafe-tag">${escapeHtml(c.kind)}</span>${c.cuisine?`<span class="cafe-tag">${escapeHtml(c.cuisine.replace(/;/g,", "))}</span>`:""}${c.opening?'<span class="cafe-tag">Hours listed</span>':""}</div>${matchHtml(c)}<div class="cafe-actions"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name+" "+c.address)}" target="_blank" rel="noopener noreferrer">Reviews & details ↗</a><a href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener noreferrer">Directions ↗</a>${c.website?`<a href="${escapeHtml(c.website)}" target="_blank" rel="noopener noreferrer">Website ↗</a>`:""}<button type="button" class="compare-toggle" aria-pressed="${compareIds.has(c.id)}">${compareIds.has(c.id)?"✓ Comparing":"+ Compare"}</button></div></div><div><button class="save-button ${isSaved?"saved":""}" type="button" aria-label="${isSaved?"Remove saved place":"Save place"}" title="Save place">${isSaved?"♥":"♡"}</button><div class="cafe-distance">${distanceLabel(c.distance)}</div></div></article>`;
 }
 
 function renderList(){
@@ -251,7 +305,10 @@ function renderList(){
     card.addEventListener("click",e=>{if(e.target.closest("a")||e.target.closest(".save-button"))return;activate()});
     card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activate()}});
     card.querySelector(".save-button").addEventListener("click",e=>{e.stopPropagation();toggleSaved(card.dataset.id)});
+    card.querySelector(".compare-toggle").addEventListener("click",e=>{e.stopPropagation();toggleCompare(card.dataset.id)});
+    card.querySelector(".match-box")?.addEventListener("click",e=>e.stopPropagation());
   });
+  renderCompare();
 }
 
 function selectCafe(id,openPopup){
@@ -321,6 +378,7 @@ async function discover(lat,lon,label){
     renderMarkers(true);
     renderList();
     $("sectionTitle").textContent="Cafés near "+label.split(",")[0];
+    if(label&&label!=="your current location")remember(label);
     if(cafes.length)status("Found "+cafes.length+" mapped places near "+label+". Select one to explore.");
     else status("No cafés were mapped near "+label+". Try a nearby neighbourhood.");
 
@@ -540,4 +598,6 @@ document.querySelectorAll("[data-place]").forEach(b=>b.addEventListener("click",
 document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{activeFilter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderList()}));
 $("sortSelect").addEventListener("change",renderList);
 
+document.querySelectorAll("[data-intent]").forEach(b=>b.addEventListener("click",()=>setIntent(b.dataset.intent)));
+renderHistory();
 initMap();

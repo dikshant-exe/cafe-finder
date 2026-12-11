@@ -10,8 +10,8 @@ const apiKey = process.env.ZAI_API_KEY;
 if (!apiKey) throw new Error("ZAI_API_KEY is missing. Add it under repository Actions secrets.");
 const baseUrl = (process.env.ZAI_API_BASE_URL || "https://api.z.ai/api/coding/paas/v4").replace(/\/$/, "");
 const model = process.env.ZAI_MODEL || (baseUrl.includes("/coding/") ? "glm-5.4" : "glm-5.2");
-const editable = ["index.html", "styles.css", "app.js", "README.md"];
-const contextFiles = [...editable, "tests/browser-smoke.mjs"];
+const editable = ["index.html", "styles.css", "app.js", "recommend.js", "README.md"];
+const contextFiles = [...editable, "tests/browser-smoke.mjs", "tests/browser-features.mjs", "tests/recommend.test.mjs"];
 const original = {};
 for (const file of contextFiles) original[file] = await readFile(file, "utf8");
 
@@ -21,8 +21,10 @@ function run(command, args) {
 }
 function validateLocal() {
   const checks = [
-    ["JavaScript syntax", () => run("node", ["--check", "app.js"])],
-    ["Browser end-to-end tests", () => run("node", ["tests/browser-smoke.mjs"])],
+    ["JavaScript syntax", () => { const a = run("node", ["--check", "app.js"]); return a.ok ? run("node", ["--check", "recommend.js"]) : a; }],
+    ["Recommendation unit tests", () => run("node", ["--test", "tests/recommend.test.mjs"])],
+    ["Browser acceptance tests", () => run("node", ["tests/browser-smoke.mjs"])],
+    ["Browser feature tests", () => run("node", ["tests/browser-features.mjs"])],
     ["Patch whitespace", () => run("git", ["diff", "--check"])]
   ];
   const failures = [];
@@ -76,7 +78,8 @@ async function ask(messages, maxTokens = 64000) {
 }
 
 const system = "You are operating at maximum engineering effort as the principal engineer for Roam, a public café-discovery product. Think deeply before coding. Inspect every supplied file and reason from the actual implementation and failure modes. Do not settle for superficial retries, cosmetic changes, speculative claims, or merely passing mocked tests. Deliver a production-minded fix to the actual user-visible discovery failure. Audit browser CORS, request method/content type, Overpass query validity and response shape, Nominatim behavior, endpoint availability, timeout/abort logic, coordinate parsing, map/list rendering, and Kathmandu coverage. Prefer the smallest robust architecture that works on static GitHub Pages without secrets or paid services. Add resilient fallback behavior only when technically valid and policy-compliant. Never fabricate businesses, ratings, reviews, hours, photos, location or API responses. Respect OSM attribution and public-service usage policies. Do not add paid services, expose secrets, analytics or trackers, weaken privacy/security, or change tests, workflows, scripts, dependencies, or files outside the allowlist. Existing browser tests are immutable acceptance criteria. Return complete replacement content only for files genuinely needing changes. Keep the product runnable as a static GitHub Pages site.";
-const task = "CRITICAL P0 — USERS STILL SEE ZERO CAFÉS. The previous attempt did not solve live data and did not prove service connectivity. Do not repeat tag-only or cosmetic edits. Inspect the complete app and tests. Find a defensible root cause across browser CORS/preflight, Overpass POST versus URL-encoded GET, query syntax/output format, Nominatim request and ranking, node/way/relation coordinate parsing, timeout/abort handling, and result rendering. Evaluate a materially different reliable approach that works on static GitHub Pages and complies with OSM public-service policies. Do not guess or claim live proof from mocked tests. The app must display real results or a specific actionable error, never a fake empty success. No paid APIs, secret-dependent proxy, trackers, fabricated venues, or cosmetic extras. Editable files only: " + editable.join(", ") + ". Do not edit tests/browser-smoke.mjs. Return JSON with summary and files array, at most four complete file replacements. If no defensible fix, return zero files and explain why. PROJECT FILES: " + JSON.stringify(original);
+const task = "Weekly engineering pass. Inspect the complete app and all tests, then pick the SINGLE highest-value improvement you can fully implement and defend: a real defect or reliability gap first (geolocation, Nominatim/Overpass handling, coordinate parsing, cancellation, error states, accessibility, mobile layout), otherwise a small, genuinely useful product improvement built only on verifiable OpenStreetMap data. Do not repeat earlier work, do not make cosmetic-only changes, and do not add features for their own sake. Never fabricate venues, ratings, reviews, hours, photos or API responses; keep estimates clearly labelled as estimates. If there is no defensible improvement, return zero files and explain why. Existing tests are immutable acceptance criteria: do not edit any test, workflow, script or dependency. Editable files only: " + editable.join(", ") + ". Return JSON with summary and files array, at most four complete file replacements. "
+  + "PROJECT FILES: " + JSON.stringify(original);
 let proposal = await ask([{ role: "system", content: system }, { role: "user", content: task }]);
 if (!Array.isArray(proposal.files)) throw new Error("Agent response did not contain a files array.");
 

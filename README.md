@@ -60,14 +60,30 @@ The automated browser tests use mocked responses so they are deterministic and r
    A JSON document with `elements` confirms the query and the service are healthy.
 3. If a search fails in the app, open the browser console: Roam logs which endpoint failed and with what status or remark.
 
+## Roam Match, compare and history
+
+- **Roam Match** — pick a goal (Study & work, Quiet, Socialising, Coffee & food, Outdoor seating, Hidden gems) and places are ranked by a transparent score. Every point comes from an OpenStreetMap tag the place carries (*Verified*, e.g. `internet_access=wlan`) or from a labelled inference (*Estimated*, e.g. "no brand tag, so probably independent"). Expand "why?" on any card to see the exact signals. A place with too little tagged data shows **No match data** instead of a guess. See [`recommend.js`](recommend.js).
+- **Compare** — add up to three places and see only the facts OpenStreetMap lists, side by side. "Not listed" means nobody has mapped it, not that the place lacks it.
+- **Recent searches** — your last five areas, stored only in this browser and clearable.
+
+Roam never shows invented ratings, reviews, photos or opening hours. Rating and review links open external map services.
+
 ## Automated checks
 
-Every push to `main` runs:
+Every pull request and every push to `main` runs:
 - JavaScript syntax and required-file checks.
-- Chromium browser smoke tests for area search, nearby discovery, sorting, keyboard selection, empty/error states, and safe rendering of map data.
-- GitHub Pages deployment only after the checks pass.
+- Unit tests for the recommendation engine (`node --test tests/recommend.test.mjs`).
+- The original Chromium acceptance suite (`tests/browser-smoke.mjs`, unchanged).
+- Chromium feature tests (`tests/browser-features.mjs`) for Roam Match, compare, keyboard use and recent searches.
+- On `main` only: GitHub Pages deployment, after all of the above pass.
 
-The browser tests use mocked map-data responses so they are repeatable. They verify the app's browser behavior, not the live availability or completeness of OpenStreetMap data services.
+The browser tests use mocked service responses so they are repeatable. They verify the app's behaviour, **not** the live availability or completeness of OpenStreetMap services; use the live-check steps above for that.
+
+### Z.AI engineering workflow
+
+`Autonomous Z.AI product engineering` runs weekly (Monday) or on demand. It skips itself if an automation pull request is already open, asks Z.AI for one improvement, runs all the tests above (with up to two repair attempts), and opens or updates a single review PR on `automation/zai-product-engineering`. Nothing is merged or deployed without review. `ZAI_API_KEY`, `ZAI_API_BASE_URL` and `ZAI_MODEL` exist only as GitHub Actions secrets; the site never contains them.
+
+Note: pull requests opened by `GITHUB_TOKEN` do not trigger other workflows, so run the *Validate and deploy* workflow manually (or push an empty commit) on an automation PR to see its checks.
 
 ## Deployment
 
@@ -108,13 +124,16 @@ cafe-finder/
 ├── index.html
 ├── styles.css
 ├── app.js
+├── recommend.js
 ├── README.md
 ├── LICENSE
 ├── .gitignore
 ├── scripts/
 │   └── daily-ai-improver.mjs
 ├── tests/
-│   └── browser-smoke.mjs
+│   ├── browser-smoke.mjs
+│   ├── browser-features.mjs
+│   └── recommend.test.mjs
 └── .github/workflows/
     ├── deploy.yml
     ├── daily-maintenance.yml
