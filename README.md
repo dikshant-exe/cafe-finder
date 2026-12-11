@@ -1,19 +1,21 @@
-# Roam — Roam ☕
+# Roam ☕
 
-Roam is a responsive café discovery experience for finding coffee spots around a city or your current location, exploring them on a map, filtering categories, saving favourites, and opening directions or external review information.
+Roam is a responsive café-discovery app for finding coffee places around a city, a neighbourhood, or your current location, exploring them on a map, filtering by category, saving favourites, and opening directions or external review pages.
 
-**Live data. No API key required.** The app uses OpenStreetMap data and browser geolocation, with Leaflet for the map.
+**Live data. No API key, no backend, no build step.** Roam is a static site (published with GitHub Pages) that queries public OpenStreetMap ecosystem services directly from the browser: Nominatim and Photon for place lookup, and the Overpass API for nearby venues. The map is rendered with Leaflet on OpenStreetMap tiles.
 
 ## Features
 
-- **Nearby discovery:** asks permission to use your browser location and searches for cafés within approximately 6 km.
-- **Area search:** look up a city or neighbourhood and explore cafés there.
+- **Nearby discovery:** searches for cafés within approximately 3.5 km of a searched area, or of your position after you opt in to browser geolocation.
+- **Two-phase loading:** cafés and coffee shops (a lean query) render first; restaurants for the “Coffee & food” filter load afterwards as a non-blocking enrichment and never block or break the café results.
 - **Interactive map:** select a café from the list or map to focus its marker.
 - **Useful place details:** shows available name, address, cuisine, opening-hours and contact tags from OpenStreetMap.
 - **Directions and reviews:** opens an external map search or directions page.
-- **Filters:** narrow results to cafés, coffee shops, coffee-and-food places, or saved favourites.\n- **Saved places:** keep a personal favourites list in this browser using local storage.\n- **Sorting:** sort nearby results by distance or name.
+- **Filters:** narrow results to cafés, coffee shops, coffee-and-food places, or saved favourites.
+- **Saved places:** keep a personal favourites list in this browser using local storage.
+- **Sorting:** sort nearby results by distance or name.
+- **Honest states:** Roam distinguishes “OpenStreetMap has nothing mapped here” from “a public service failed”, tells you which service failed and why, and shows a retry action. It never fabricates venues, ratings, reviews, hours, or photos.
 - **Responsive layout:** works on desktop and mobile.
-- **Privacy-minded location:** location is requested only after you press the location button; coordinates are used in the current page session and are not sent to a Cafe Finder account or stored by this app.
 
 ## Run locally
 
@@ -31,14 +33,57 @@ No build step or package installation is required.
 
 You can also open `index.html` directly, but browser location and network features work more reliably from localhost or HTTPS.
 
+## How a search works
+
+1. **Geocode the query.** The text is sent to Nominatim (one request per search; Roam never autocompletes, in line with the Nominatim usage policy). Results are ranked deterministically — place/boundary classes first, then importance, then name-token match — so “Thamel, Kathmandu” resolves to the Thamel neighbourhood instead of an arbitrary first row. If Nominatim is slow, errors, or returns nothing, Photon (komoot) is tried as an independent fallback. “No match” and “service unreachable” produce different, accurate messages.
+2. **Core places query.** A deliberately lean Overpass query fetches cafés and coffee shops so the core product value does not depend on a heavy request:
+
+   ```text
+   [out:json][timeout:15];nwr["amenity"~"^(cafe|coffee_shop)$"](around:3500,LAT,LON);out center;
+   ```
+
+3. **Enrichment query.** Restaurants (for the “Coffee & food” filter) load in a second, non-blocking request. If it fails, the café results stay and the app says the category is temporarily unavailable.
+4. **Transport and failover.** Each query goes to `overpass-api.de` first (form-encoded POST, a CORS “simple” request — no preflight), falling back to `overpass.kumi.systems`. After a fast low-level network failure the same endpoint is retried once with a URL-encoded GET; requests are never repeated after timeouts or rate limits, to keep load on the shared public instances bounded. Client abort timeouts always exceed the server-side query timeout by a safety margin, so slow-but-successful responses are not killed mid-download.
+5. **Failure classification.** The public Overpass instance reports server-side query timeouts as HTTP 429 with a “timed out” remark in the body. Roam reads that body and separates timeouts from genuine rate limiting, HTTP errors, and network failures, then shows guidance that matches the actual cause (retry/smaller area vs wait a minute vs check connectivity). Per-endpoint failure details are also written to the browser console.
+
+## Verifying the live services yourself
+
+The automated browser tests use mocked responses so they are deterministic and repeatable. They verify the app's browser behaviour and UI contract — they intentionally do **not** prove the live availability of public services. To check live connectivity by hand:
+
+1. Run a search for “Thamel, Kathmandu” with the browser DevTools Network panel open. Expect a 200 JSON response from `nominatim.openstreetmap.org` (or `photon.komoot.io` as fallback), followed by a 200 JSON response from `overpass-api.de` or `overpass.kumi.systems` whose body contains an `elements` array.
+2. You can run the exact core places query manually in a browser address bar (please only occasionally — these are shared community services):
+
+   ```text
+   https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%5Btimeout%3A15%5D%3Bnwr%5B%22amenity%22~%22%5E(cafe%7Ccoffee_shop)%24%22%5D(around%3A3500%2C27.7172%2C85.3240)%3Bout%20center%3B
+   ```
+
+   A JSON document with `elements` confirms the query and the service are healthy.
+3. If a search fails in the app, open the browser console: Roam logs which endpoint failed and with what status or remark.
+
+## Roam Match, compare and history
+
+- **Roam Match** — pick a goal (Study & work, Quiet, Socialising, Coffee & food, Outdoor seating, Hidden gems) and places are ranked by a transparent score. Every point comes from an OpenStreetMap tag the place carries (*Verified*, e.g. `internet_access=wlan`) or from a labelled inference (*Estimated*, e.g. "no brand tag, so probably independent"). Expand "why?" on any card to see the exact signals. A place with too little tagged data shows **No match data** instead of a guess. See [`recommend.js`](recommend.js).
+- **Compare** — add up to three places and see only the facts OpenStreetMap lists, side by side. "Not listed" means nobody has mapped it, not that the place lacks it.
+- **Recent searches** — your last five areas, stored only in this browser and clearable.
+
+Roam never shows invented ratings, reviews, photos or opening hours. Rating and review links open external map services.
+
 ## Automated checks
 
-Every push to `main` runs:
+Every pull request and every push to `main` runs:
 - JavaScript syntax and required-file checks.
-- Chromium browser smoke tests for area search, nearby discovery, sorting, keyboard selection, empty/error states, and safe rendering of map data.
-- GitHub Pages deployment only after the checks pass.
+- Unit tests for the recommendation engine (`node --test tests/recommend.test.mjs`).
+- The original Chromium acceptance suite (`tests/browser-smoke.mjs`, unchanged).
+- Chromium feature tests (`tests/browser-features.mjs`) for Roam Match, compare, keyboard use and recent searches.
+- On `main` only: GitHub Pages deployment, after all of the above pass.
 
-The browser tests use mocked map-data responses so they are repeatable. They verify the app's browser behavior, not the live availability or completeness of OpenStreetMap data services.
+The browser tests use mocked service responses so they are repeatable. They verify the app's behaviour, **not** the live availability or completeness of OpenStreetMap services; use the live-check steps above for that.
+
+### Z.AI engineering workflow
+
+`Autonomous Z.AI product engineering` runs weekly (Monday) or on demand. It skips itself if an automation pull request is already open, asks Z.AI for one improvement, runs all the tests above (with up to two repair attempts), and opens or updates a single review PR on `automation/zai-product-engineering`. Nothing is merged or deployed without review. `ZAI_API_KEY`, `ZAI_API_BASE_URL` and `ZAI_MODEL` exist only as GitHub Actions secrets; the site never contains them.
+
+Note: pull requests opened by `GITHUB_TOKEN` do not trigger other workflows, so run the *Validate and deploy* workflow manually (or push an empty commit) on an automation PR to see its checks.
 
 ## Deployment
 
@@ -51,27 +96,26 @@ GitHub Pages must be enabled for the repository. The deployment workflow attempt
 ## Tech stack
 
 - HTML, CSS and vanilla JavaScript
-- [Leaflet](https://leafletjs.com/) for interactive maps
+- [Leaflet](https://leafletjs.org/) for interactive maps
 - [OpenStreetMap](https://www.openstreetmap.org/) for map tiles and place data
-- [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) for nearby café queries
-- [Nominatim](https://nominatim.org/) for place search
+- [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) public instances (`overpass-api.de` with `overpass.kumi.systems` as fallback) for nearby place queries
+- [Nominatim](https://nominatim.org/) for place search, with [Photon](https://photon.komoot.io/) as fallback
 
 ## Data notes and limitations
 
-- OpenStreetMap is community-maintained. A café may be missing, renamed, closed, or have incomplete details.
-- Ratings and written reviews are **not provided by this app's OpenStreetMap query**. The “Reviews & details” link opens an external map search; it does not mean Cafe Finder has verified ratings or reviews.
-- Opening hours, addresses, websites and phone numbers appear only when mapped contributors have supplied them.
-- Public map and geocoding services have usage policies, rate limits and occasional downtime. Please use the app considerately; it is a portfolio/demo project, not a high-volume commercial service.
-- A location search uses Nominatim. Nearby café searches use public Overpass instances, with a fallback endpoint if the first is unavailable.
-- The app starts with Kathmandu as a neutral map view. It does not silently assume that this is your current location. Press “Use my location” and allow location access when the browser asks. If access was previously blocked, open the browser site settings for dikshant-exe.github.io, allow Location, reload, and try again. You can always search for a city or neighbourhood instead. The app tries multiple public Overpass endpoints when one is unavailable.
+- OpenStreetMap is community-maintained. A café may be missing, renamed, closed, or have incomplete details. Coverage in the Kathmandu valley is good in central areas (Thamel, Durbar Marg, Jhamsikhel, Patan); an empty result means nothing is tagged `amenity=cafe`/`coffee_shop`/`restaurant` within 3.5 km of the searched point — try a more central neighbourhood.
+- Ratings and written reviews are **not provided** by this app. The “Reviews & details” link opens an external map search; it does not mean Roam has verified ratings or reviews.
+- Opening hours, addresses, websites and phone numbers appear only when mapped contributors have supplied them. Website links are accepted only over http/https.
+- Public map and geocoding services have usage policies, rate limits and occasional downtime. Roam follows them: geocoding only on explicit submit (never per keystroke), at most two sequential Overpass requests per search, identifiable browser traffic, no caching proxies, and no background polling. Please use the app considerately; it is a portfolio/demo project, not a high-volume commercial service.
+- External “Website” links point to third-party sites mapped in OpenStreetMap. “Reviews & details” and “Directions” open Google Maps.
 
 ## Privacy
 
-Roam has no account system, analytics, or Cafe Finder backend. If you choose location access, your browser supplies coordinates to the page so it can request nearby public map data. Searching for an area sends that search text to Nominatim. External links open third-party map services. Review the privacy policies of those services if you use them.
+Roam has no account system, analytics, trackers, or backend. If you choose location access, your browser supplies coordinates to the page so it can request nearby public map data; coordinates are not stored. Searching for an area sends that search text to Nominatim (and to Photon only if Nominatim fails). Saved favourites live in your browser's local storage. External links open third-party map services; review those services' privacy policies if you use them.
 
 ## Attribution
 
-Map tiles and place data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Leaflet is provided under its own open-source license. Fonts are served by Google Fonts.
+Map tiles and place data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Geocoding by Nominatim and Photon; place queries by the public Overpass API instances — all community-run OpenStreetMap ecosystem services. Leaflet is provided under its own open-source license. Fonts are served by Google Fonts.
 
 ## Project structure
 
@@ -80,13 +124,16 @@ cafe-finder/
 ├── index.html
 ├── styles.css
 ├── app.js
+├── recommend.js
 ├── README.md
 ├── LICENSE
 ├── .gitignore
 ├── scripts/
 │   └── daily-ai-improver.mjs
 ├── tests/
-│   └── browser-smoke.mjs
+│   ├── browser-smoke.mjs
+│   ├── browser-features.mjs
+│   └── recommend.test.mjs
 └── .github/workflows/
     ├── deploy.yml
     ├── daily-maintenance.yml

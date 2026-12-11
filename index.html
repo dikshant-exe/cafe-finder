@@ -6,6 +6,8 @@
   <meta name="description" content="Discover independent cafés around you. Explore places, compare details and save your next coffee stop.">
   <title>Roam — Find your next café</title>
   <link rel="preconnect" href="https://unpkg.com"><link rel="preconnect" href="https://tile.openstreetmap.org">
+  <link rel="preconnect" href="https://nominatim.openstreetmap.org" crossorigin><link rel="preconnect" href="https://photon.komoot.io" crossorigin>
+  <link rel="preconnect" href="https://overpass-api.de" crossorigin><link rel="preconnect" href="https://overpass.kumi.systems" crossorigin>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -28,6 +30,7 @@
         </form>
         <p class="status-line" id="statusMessage" role="status">Search an area to get started, or allow location access.</p>
         <div class="quick-search"><span>POPULAR:</span><button type="button" data-place="Thamel, Kathmandu">Thamel</button><button type="button" data-place="Jhamsikhel, Lalitpur">Jhamsikhel</button><button type="button" data-place="Patan Durbar Square, Lalitpur">Patan</button></div>
+        <div class="quick-search" id="recentSearches" hidden></div>
       </div>
       <div class="hero-visual" aria-hidden="true">
         <div class="visual-orbit orbit-a"></div><div class="visual-orbit orbit-b"></div>
@@ -42,8 +45,9 @@
         <div class="filter-chips" role="group" aria-label="Filter cafes">
           <button class="chip active" data-filter="all">All places</button><button class="chip" data-filter="cafe">Cafés</button><button class="chip" data-filter="coffee">Coffee shops</button><button class="chip" data-filter="restaurant">Coffee & food</button><button class="chip" data-filter="saved">♡ Saved</button>
         </div>
-        <label class="sort-control">SORT BY <select id="sortSelect"><option value="distance">Nearest</option><option value="name">Name A–Z</option></select></label>
+        <label class="sort-control">SORT BY <select id="sortSelect"><option value="distance">Nearest</option><option value="name">Name A–Z</option><option value="match">Best match</option></select></label>
       </div>
+      <div class="intent-bar" role="group" aria-label="What are you looking for?"><span class="intent-label">ROAM MATCH</span><button type="button" class="chip" data-intent="work" aria-pressed="false">Study &amp; work</button><button type="button" class="chip" data-intent="quiet" aria-pressed="false">Quiet</button><button type="button" class="chip" data-intent="social" aria-pressed="false">Socialising</button><button type="button" class="chip" data-intent="food" aria-pressed="false">Coffee &amp; food</button><button type="button" class="chip" data-intent="outdoor" aria-pressed="false">Outdoor seating</button><button type="button" class="chip" data-intent="explore" aria-pressed="false">Hidden gems</button><span class="intent-note">Scores come only from OpenStreetMap tags. Each card shows which signals are verified and which are estimates.</span></div>
       <div class="workspace">
         <section class="results-panel">
           <div class="panel-heading"><span>NEARBY PLACES</span><span id="panelCount">0 results</span></div>
@@ -51,9 +55,10 @@
         </section>
         <section class="map-panel"><div class="map-topline"><span><i></i> MAP EXPLORER</span><span>© OpenStreetMap</span></div><div id="map" aria-label="Map of nearby cafés"></div><div class="map-legend"><span><i class="legend-cafe"></i> Café</span><span><i class="legend-you"></i> Selected area</span></div></section>
       </div>
-      <p class="data-note">Place information is community-maintained OpenStreetMap data. Ratings and reviews are opened through external map services when available; Roam never invents them.</p>
+      <section id="comparePanel" class="compare-panel" aria-live="polite" hidden></section>
+      <p class="data-note">Place information is community-maintained OpenStreetMap data: nearby places come from the Overpass API and area search uses Nominatim and Photon. Ratings and reviews are opened through external map services when available; Roam never invents venues, ratings or reviews.</p>
     </section>
   </main>
   <footer><a class="brand footer-brand" href="#"><span class="brand-symbol">r.</span><span>roam<span class="brand-dot">.</span></span></a><span>Made for the next good cup.</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap attribution ↗</a></footer>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script><script src="app.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script><script src="recommend.js"></script><script src="app.js"></script>
 </body></html>

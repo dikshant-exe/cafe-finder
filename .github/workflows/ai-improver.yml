@@ -1,8 +1,8 @@
 name: Autonomous Z.AI product engineering
 
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1"   # weekly, Monday 03:17 UTC — keeps model cost bounded
   workflow_dispatch:
 
 permissions:
@@ -20,28 +20,42 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Skip if an automation pull request is already open
+        id: guard
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --head automation/zai-product-engineering --state open --json number --jq 'length')
+          echo "open_prs=$open"
+          echo "skip=$([ "$open" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - name: Set up Node.js
+        if: steps.guard.outputs.skip != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install browser test runtime
+        if: steps.guard.outputs.skip != 'true'
         run: |
           npm init -y
           npm install --no-save playwright undici jsonrepair
           npx playwright install --with-deps chromium
           rm -f package.json package-lock.json
       - name: Let Z.AI engineer the next product milestone
+        if: steps.guard.outputs.skip != 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           ZAI_API_BASE_URL: ${{ secrets.ZAI_API_BASE_URL }}
           ZAI_MODEL: ${{ secrets.ZAI_MODEL }}
         run: node scripts/daily-ai-improver.mjs
       - name: Validate all changed JavaScript
+        if: steps.guard.outputs.skip != 'true'
         run: |
           node --check app.js
+          node --check recommend.js
           node --check scripts/daily-ai-improver.mjs
           node --check tests/browser-smoke.mjs
       - name: Verify required site assets
+        if: steps.guard.outputs.skip != 'true'
         run: |
           test -s index.html
           test -s styles.css
@@ -51,6 +65,7 @@ jobs:
           grep -q 'href="styles.css"' index.html
           grep -q 'src="app.js"' index.html
       - name: Open or update a review pull request
+        if: steps.guard.outputs.skip != 'true'
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}

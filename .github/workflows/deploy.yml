@@ -3,6 +3,8 @@ name: Validate and deploy Cafe Finder
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -12,7 +14,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
   cancel-in-progress: true
 
 jobs:
@@ -28,8 +30,12 @@ jobs:
       - name: Validate JavaScript syntax
         run: |
           node --check app.js
+          node --check recommend.js
           node --check scripts/daily-ai-improver.mjs
           node --check tests/browser-smoke.mjs
+          node --check tests/browser-features.mjs
+      - name: Unit tests (recommendation engine)
+        run: node --test tests/recommend.test.mjs
       - name: Check required site files
         run: |
           test -s index.html
@@ -37,6 +43,7 @@ jobs:
           test -s app.js
           test -s README.md
           test -s tests/browser-smoke.mjs
+          test -s recommend.js
       - name: Check page references local assets
         run: |
           grep -q 'href="styles.css"' index.html
@@ -59,10 +66,13 @@ jobs:
           npm install --no-save playwright
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Run browser smoke tests
+      - name: Run browser smoke tests (immutable acceptance suite)
         run: node tests/browser-smoke.mjs
+      - name: Run feature tests
+        run: node tests/browser-features.mjs
 
   deploy:
+    if: github.event_name != 'pull_request'
     needs: [validate, browser-test]
     runs-on: ubuntu-latest
     permissions:

@@ -1,0 +1,105 @@
+// Feature tests for Roam Match, compare and recent searches. Mocked services only:
+// they prove UI behaviour, not live OpenStreetMap availability (see tests/live-check.mjs).
+// Set ROAM_STUB_LEAFLET=1 to run offline with a minimal Leaflet stand-in.
+import assert from "node:assert/strict";
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const mime = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" };
+const server = http.createServer(async (req, res) => {
+  try {
+    let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    if (p === "/") p = "/index.html";
+    const body = await readFile(path.join(root, p));
+    res.writeHead(200, { "content-type": mime[path.extname(p)] || "text/plain" });
+    res.end(body);
+  } catch { res.writeHead(404); res.end("nf"); }
+});
+
+const LEAFLET_STUB = `window.L=(function(){const chain=()=>new Proxy(function(){},{get:(t,k)=>k==="getBounds"?()=>({pad:()=>({})}):chain(),apply:()=>chain()});return{map:()=>chain(),tileLayer:()=>chain(),marker:()=>chain(),circleMarker:()=>chain(),featureGroup:()=>chain(),divIcon:()=>({}),icon:()=>({})}})();`;
+
+const data = { elements: [
+  { type: "node", id: 1, lat: 27.718, lon: 85.325, tags: { amenity: "cafe", name: "Laptop Lane", internet_access: "wlan", "internet_access:fee": "no", opening_hours: "Mo-Su 08:00-21:00", indoor_seating: "yes" } },
+  { type: "node", id: 2, lat: 27.719, lon: 85.326, tags: { amenity: "cafe", name: "Garden Pause", outdoor_seating: "yes" } },
+  { type: "node", id: 3, lat: 27.7185, lon: 85.3255, tags: { amenity: "cafe", name: "Bare Bones" } }
+] };
+
+const browser = await chromium.launch({ headless: true });
+let failed = false;
+try {
+  await new Promise((r) => server.listen(4174, "127.0.0.1", r));
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("https://nominatim.openstreetmap.org/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ lat: "27.7172", lon: "85.3240", display_name: "Thamel, Kathmandu, Nepal", importance: 0.5, place_rank: 20, class: "place", type: "suburb" }]) }));
+  await page.route("https://overpass-api.de/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data) }));
+  await page.route("https://overpass.kumi.systems/**", (r) => r.abort());
+  await page.route("https://*.tile.openstreetmap.org/**", (r) => r.abort());
+  await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
+  await page.route("https://fonts.gstatic.com/**", (r) => r.abort());
+  if (process.env.ROAM_STUB_LEAFLET) {
+    await page.route("https://unpkg.com/**", (r) => r.request().url().endsWith(".js") ? r.fulfill({ status: 200, contentType: "text/javascript", body: LEAFLET_STUB }) : r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  }
+
+  await page.goto("http://127.0.0.1:4174", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => Boolean(window.L && window.RoamRecommend), { timeout: 20000 });
+  await page.locator("#placeInput").fill("Thamel");
+  await page.getByRole("button", { name: "Explore ↗" }).click();
+  await page.getByText("3 places shown").waitFor();
+
+  // No intent selected: no match UI at all.
+  assert.equal(await page.locator(".match-badge").count(), 0);
+
+  // Study & work ranks the wifi café first and says why.
+  await page.locator('[data-intent="work"]').click();
+  assert.equal(await page.locator('[data-intent="work"]').getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#sortSelect").inputValue(), "match");
+  assert.equal(await page.locator(".cafe-name").first().innerText(), "Laptop Lane");
+  assert.match(await page.locator(".match-badge").first().innerText(), /\d+% match/);
+  await page.locator(".match-box summary").first().click();
+  assert.match(await page.locator(".match-signals").first().innerText(), /Internet access: wlan/);
+  assert.ok(await page.locator(".match-signals .verified").count() > 0);
+
+  // A place with no data is not scored.
+  assert.match(await page.locator(".cafe-card", { hasText: "Bare Bones" }).innerText(), /No match data/);
+
+  // Switching intent re-ranks.
+  await page.locator('[data-intent="outdoor"]').click();
+  assert.equal(await page.locator(".cafe-name").first().innerText(), "Garden Pause");
+
+  // Toggling the same intent clears it.
+  await page.locator('[data-intent="outdoor"]').click();
+  assert.equal(await page.locator(".match-badge").count(), 0);
+
+  // Compare: up to three, only listed facts, "Not listed" otherwise.
+  const toggles = page.locator(".compare-toggle");
+  await toggles.nth(0).click();
+  await toggles.nth(1).click();
+  await page.locator("#comparePanel table").waitFor();
+  assert.equal(await page.locator("#comparePanel thead th").count(), 3);
+  assert.match(await page.locator("#comparePanel").innerText(), /Not listed/);
+  await page.locator("#clearCompare").click();
+  assert.equal(await page.locator("#comparePanel").isHidden(), true);
+
+  // Keyboard: the intent buttons are focusable and activate with Enter.
+  await page.locator('[data-intent="quiet"]').focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator('[data-intent="quiet"]').getAttribute("aria-pressed"), "true");
+
+  // Recent searches persist and can be cleared.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => Boolean(window.L));
+  assert.equal(await page.locator('[data-recent="Thamel, Kathmandu"]').count(), 1);
+  await page.locator("#clearHistory").click();
+  assert.equal(await page.locator("#recentSearches").isHidden(), true);
+
+  assert.deepEqual(errors, [], "no uncaught page errors");
+  console.log("Feature tests passed: Roam Match ranking and explanations, no-data honesty, compare, keyboard, recent searches.");
+} catch (e) { failed = true; console.error(e); }
+finally { await browser.close(); server.close(); }
+process.exit(failed ? 1 : 0);
