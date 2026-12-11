@@ -39,6 +39,8 @@ try {
   await page.route("https://nominatim.openstreetmap.org/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ lat: "27.7172", lon: "85.3240", display_name: "Thamel, Kathmandu, Nepal", importance: 0.5, place_rank: 20, class: "place", type: "suburb" }]) }));
   await page.route("https://overpass-api.de/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data) }));
   await page.route("https://overpass.kumi.systems/**", (r) => r.abort());
+  await page.route("https://overpass.private.coffee/**", (r) => r.abort());
+  await page.route("https://photon.komoot.io/**", (r) => r.abort());
   await page.route("https://*.tile.openstreetmap.org/**", (r) => r.abort());
   await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
   await page.route("https://fonts.gstatic.com/**", (r) => r.abort());
@@ -142,6 +144,7 @@ try {
   });
   await fb.route("https://overpass-api.de/**", (r) => r.abort());
   await fb.route("https://overpass.kumi.systems/**", (r) => r.abort());
+  await fb.route("https://overpass.private.coffee/**", (r) => r.abort());
   await fb.route("https://*.tile.openstreetmap.org/**", (r) => r.abort());
   await fb.route("https://fonts.googleapis.com/**", (r) => r.abort());
   await fb.route("https://fonts.gstatic.com/**", (r) => r.abort());
@@ -154,6 +157,27 @@ try {
   assert.equal(await fb.locator(".cafe-card").count(), 1, "non-cafe categories from the fallback are ignored");
   assert.match(await fb.locator("#statusMessage").innerText(), /backup OpenStreetMap service.*incomplete/);
 
+  // Second backup: Nominatim has nothing, Photon returns a real amenity=cafe feature; non-cafes are ignored.
+  const ph = await ctx.newPage();
+  await ph.route("https://nominatim.openstreetmap.org/**", (r) => {
+    const q = new URL(r.request().url()).searchParams.get("q");
+    return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(q === "cafe" ? [] : [{ lat: "27.7172", lon: "85.3240", display_name: "Thamel, Kathmandu, Nepal", importance: 0.5, place_rank: 20, class: "place", type: "suburb" }]) });
+  });
+  await ph.route("https://photon.komoot.io/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ features: [
+    { geometry: { coordinates: [85.3246, 27.7176] }, properties: { osm_id: 77, osm_type: "N", osm_key: "amenity", osm_value: "cafe", name: "Photon Cafe", street: "Thamel Marg" } },
+    { geometry: { coordinates: [85.3247, 27.7177] }, properties: { osm_id: 78, osm_type: "N", osm_key: "shop", osm_value: "bakery", name: "Not A Cafe" } } ] }) }));
+  for (const h of ["overpass-api.de", "overpass.private.coffee", "overpass.kumi.systems"]) await ph.route(`https://${h}/**`, (r) => r.abort());
+  await ph.route("https://*.tile.openstreetmap.org/**", (r) => r.abort());
+  await ph.route("https://fonts.googleapis.com/**", (r) => r.abort());
+  await ph.route("https://fonts.gstatic.com/**", (r) => r.abort());
+  if (process.env.ROAM_STUB_LEAFLET) await ph.route("https://unpkg.com/**", (r) => r.request().url().endsWith(".js") ? r.fulfill({ status: 200, contentType: "text/javascript", body: LEAFLET_STUB }) : r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await ph.goto("http://127.0.0.1:4174", { waitUntil: "domcontentloaded" });
+  await ph.waitForFunction(() => Boolean(window.L));
+  await ph.locator("#placeInput").fill("Thamel");
+  await ph.getByRole("button", { name: "Explore ↗" }).click();
+  await ph.locator(".cafe-name", { hasText: "Photon Cafe" }).waitFor();
+  assert.equal(await ph.locator(".cafe-card").count(), 1);
+
   // Deep link + on-screen service check after total failure.
   const dead = await ctx.newPage();
   await dead.route("https://nominatim.openstreetmap.org/**", (r) => {
@@ -163,6 +187,8 @@ try {
   });
   await dead.route("https://overpass-api.de/**", (r) => r.abort());
   await dead.route("https://overpass.kumi.systems/**", (r) => r.abort());
+  await dead.route("https://overpass.private.coffee/**", (r) => r.abort());
+  await dead.route("https://photon.komoot.io/**", (r) => r.abort());
   await dead.route("https://*.tile.openstreetmap.org/**", (r) => r.abort());
   await dead.route("https://tile.openstreetmap.org/**", (r) => r.abort());
   await dead.route("https://fonts.googleapis.com/**", (r) => r.abort());

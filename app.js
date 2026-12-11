@@ -19,7 +19,7 @@
  */
 
 const DEFAULT_CENTER=[27.7172,85.3240];
-const OVERPASS_ENDPOINTS=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
+const OVERPASS_ENDPOINTS=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
 const NOMINATIM_URL="https://nominatim.openstreetmap.org/search";
 const PHOTON_URL="https://photon.komoot.io/api/";
 const NOMINATIM_TIMEOUT_MS=12000;
@@ -149,7 +149,8 @@ async function requestOverpass(endpoint,query,options){
         failures.push({host:hostOf(endpoint),kind:"http",detail:"HTTP "+response.status});
         break;
       }
-      const data=await response.json();
+      let data;
+      try{data=await response.json()}catch{failures.push({host:hostOf(endpoint),kind:"server",detail:"server returned an error page instead of data"});break}
       if(typeof data.remark==="string"&&data.remark.trim()){
         failures.push({host:hostOf(endpoint),kind:/timed out|timeout/i.test(data.remark)?"timeout":"server",detail:data.remark.trim().slice(0,120)});
         break;
@@ -206,9 +207,30 @@ async function nominatimPlaces(lat,lon,signal){
   }finally{clearTimeout(timer);signal.removeEventListener("abort",abort)}
 }
 
+/* Second independent fallback: Photon (komoot) category search, filtered to amenity=cafe. */
+async function photonPlaces(lat,lon,signal){
+  const dLat=SEARCH_RADIUS_METERS/111320,dLon=SEARCH_RADIUS_METERS/(111320*Math.max(.2,Math.cos(lat*Math.PI/180)));
+  const url=new URL(PHOTON_URL);
+  url.search=new URLSearchParams({q:"cafe",lat:String(lat),lon:String(lon),limit:"50",osm_tag:"amenity:cafe",bbox:[lon-dLon,lat-dLat,lon+dLon,lat+dLat].join(",")}).toString();
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),PHOTON_TIMEOUT_MS),abort=()=>controller.abort();
+  signal.addEventListener("abort",abort,{once:true});
+  try{
+    const response=await fetch(url,{signal:controller.signal});
+    if(!response.ok)throw new Error("HTTP "+response.status);
+    const data=await response.json();
+    if(!data||!Array.isArray(data.features))throw new Error("unexpected response");
+    const types={N:"node",W:"way",R:"relation"};
+    return data.features.map(f=>{
+      const p=f&&f.properties||{},c=f&&f.geometry&&f.geometry.coordinates;
+      if(p.osm_key!=="amenity"||!["cafe","coffee_shop"].includes(p.osm_value)||!types[p.osm_type]||!Array.isArray(c))return null;
+      return mapElement({type:types[p.osm_type],id:p.osm_id,lat:c[1],lon:c[0],tags:{amenity:p.osm_value,name:p.name,"addr:street":p.street,"addr:city":p.city||p.district}},["cafe","coffee_shop"])
+    }).filter(Boolean);
+  }finally{clearTimeout(timer);signal.removeEventListener("abort",abort)}
+}
+
 function describeFailures(failures){
   const parts=(failures||[]).map(f=>(f.host?f.host+": ":"")+(f.detail||f.kind)).filter(Boolean);
-  return parts.length?" ("+parts.slice(0,3).join(" · ")+")":"";
+  return parts.length?" ("+parts.slice(0,4).join(" · ")+")":"";
 }
 
 function friendlyOverpassError(failures){
@@ -410,7 +432,10 @@ async function discover(lat,lon,label){
       if(id!==sequence||primaryError.name==="AbortError"||signal.aborted)throw primaryError;
       console.warn("Roam: Overpass failed, trying Nominatim category search",primaryError.failures||primaryError);
       let fallback=[];
-      try{fallback=await nominatimPlaces(lat,lon,signal)}catch(fallbackError){if(fallbackError.name==="AbortError")throw fallbackError;console.warn("Roam: Nominatim fallback failed",fallbackError)}
+      for(const source of [nominatimPlaces,photonPlaces]){
+        try{fallback=await source(lat,lon,signal)}catch(fallbackError){if(fallbackError.name==="AbortError")throw fallbackError;console.warn("Roam: backup source failed",fallbackError);fallback=[]}
+        if(fallback.length)break;
+      }
       if(!fallback.length)throw primaryError;
       core=fallback;usedFallback=true;
     }
@@ -422,7 +447,7 @@ async function discover(lat,lon,label){
     renderList();
     $("sectionTitle").textContent="Cafés near "+label.split(",")[0];
     if(label&&label!=="your current location")remember(label);
-    if(usedFallback){status("Showing "+cafes.length+" cafés from a backup OpenStreetMap service because the main one is unreachable. The list may be incomplete.");$("resultMeta").textContent="Backup service · up to 40 places · may be incomplete";return}
+    if(usedFallback){status("Showing "+cafes.length+" cafés from a backup OpenStreetMap service because the main data servers are overloaded or unreachable. The list may be incomplete.");$("resultMeta").textContent="Backup service · up to 40 places · may be incomplete";return}
     if(cafes.length)status("Found "+cafes.length+" mapped places near "+label+". Select one to explore.");
     else status("No cafés were mapped near "+label+". Try a nearby neighbourhood.");
 
@@ -735,6 +760,7 @@ async function runServiceCheck(){
     probe("Map tiles (OpenStreetMap)","https://tile.openstreetmap.org/0/0/0.png"),
     probe("Nominatim (area search)","https://nominatim.openstreetmap.org/status"),
     probe("Overpass · overpass-api.de","https://overpass-api.de/api/status"),
+    probe("Overpass · private.coffee","https://overpass.private.coffee/api/status"),
     probe("Overpass · kumi.systems","https://overpass.kumi.systems/api/status")
   ]);
   if(!document.contains(box))return;

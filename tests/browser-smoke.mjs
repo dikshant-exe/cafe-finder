@@ -53,6 +53,8 @@ try {
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
   await page.route("https://overpass.kumi.systems/**", (route) => route.abort());
+  await page.route("https://overpass.private.coffee/**", (route) => route.abort());
+  await page.route("https://photon.komoot.io/**", (route) => route.abort());
   await page.route("https://*.tile.openstreetmap.org/**", (route) => route.abort());
   await page.route("https://fonts.googleapis.com/**", (route) => route.abort());
   await page.route("https://fonts.gstatic.com/**", (route) => route.abort());
