@@ -5,3 +5,5 @@ Thumbs.db
 !.env.example
 node_modules/
 dist/
+_site/
+node_modules/

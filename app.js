@@ -54,6 +54,14 @@ function loadSaved(){try{const value=JSON.parse(localStorage.getItem("roam-saved
 const saved=loadSaved();
 
 function status(message){$("statusMessage").textContent=message}
+/* Toasts: polite live region, never role="alert" (the inline error note owns that). */
+function toast(message,kind){
+  const box=$("toasts");if(!box)return;
+  const el=document.createElement("div");el.className="toast "+(kind==="error"?"toast-error":"toast-ok");
+  el.textContent=(kind==="error"?"⚠ ":"✓ ")+message;box.appendChild(el);
+  while(box.children.length>3)box.firstChild.remove();
+  setTimeout(()=>{el.classList.add("out");setTimeout(()=>el.remove(),300)},kind==="error"?6000:3200);
+}
 
 function escapeHtml(value=""){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 
@@ -382,8 +390,10 @@ function selectCafe(id,openPopup){
 }
 
 function toggleSaved(id){
-  if(saved.has(id))saved.delete(id);else saved.add(id);
-  try{localStorage.setItem("roam-saved-cafes",JSON.stringify([...saved]))}catch{status("Saved places are unavailable because browser storage is blocked.")}
+  const wasSaved=saved.has(id);
+  if(wasSaved)saved.delete(id);else saved.add(id);
+  toast(wasSaved?"Removed from your saved places.":"Saved to this browser. Only you can see it.");
+  try{localStorage.setItem("roam-saved-cafes",JSON.stringify([...saved]))}catch{status("Saved places are unavailable because browser storage is blocked.");toast("Your browser is blocking storage, so saved places won’t be kept.","error")}
   renderList();
   refreshSheet();
 }
@@ -490,6 +500,7 @@ async function discover(lat,lon,label){
     console.warn("Roam: Overpass request failed",e.failures||e);
     showError("We couldn’t load nearby places just now. "+friendlyOverpassError(e.failures||[]),()=>discover(lat,lon,label));
     status("Café data is temporarily unavailable. Please try again.");
+    toast("Couldn’t load café data right now. See the service check below.","error");
     runServiceCheck();
     $("resultCount").textContent="Search failed";
     $("panelCount").textContent="Unavailable";
@@ -506,6 +517,7 @@ function locateUser(){
   navigator.geolocation.getCurrentPosition(({coords})=>{
     button.disabled=false;
     button.innerHTML=old;
+    toast("Location found. Searching nearby…");
     discover(coords.latitude,coords.longitude,"your current location");
   },err=>{
     button.disabled=false;
@@ -516,6 +528,7 @@ function locateUser(){
       3:"Location timed out. Try again or search your neighbourhood."
     };
     status(messages[err.code]||"Location is unavailable. Search for an area instead.");
+    toast(err.code===1?"Location is blocked for this site. Allow it in your browser settings, or search an area.":"Couldn’t get your location. Try searching an area instead.","error");
   },{enableHighAccuracy:false,timeout:20000,maximumAge:300000});
 }
 
@@ -811,8 +824,8 @@ function renderReserveActions(){
   $("rsvPreview").textContent=msg;
   $("rsvActions").innerHTML=acts.join("");
   $("rsvContact").textContent=ph||c.website?"Contact details below come from this place’s OpenStreetMap listing.":"No phone or website is listed for this place on OpenStreetMap, so Roam can’t reach them. Copy the message or add it to your calendar.";
-  const copy=$("rsvCopy");if(copy)copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(msg);copy.textContent="Copied ✓"}catch{copy.textContent="Select the text above to copy"}});
-  const ics=$("rsvIcs");if(ics)ics.addEventListener("click",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([icsFor(c,f)],{type:"text/calendar"}));a.download="coffee-request.ics";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+  const copy=$("rsvCopy");if(copy)copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(msg);copy.textContent="Copied ✓";toast("Message copied. Paste it into WhatsApp, SMS or email.")}catch{copy.textContent="Select the text above to copy";toast("Couldn’t copy automatically. Select the text and copy it.","error")}});
+  const ics=$("rsvIcs");if(ics)ics.addEventListener("click",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([icsFor(c,f)],{type:"text/calendar"}));a.download="coffee-request.ics";a.click();toast("Calendar file downloaded. It is marked as unconfirmed.");setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
 }
 document.querySelectorAll("#reserveForm input,#reserveForm select,#reserveForm textarea").forEach(el=>el.addEventListener("input",renderReserveActions));
 $("rsvClose").addEventListener("click",()=>$("reserveDialog").close?$("reserveDialog").close():$("reserveDialog").removeAttribute("open"));
@@ -833,7 +846,7 @@ async function shareSearch(){
   const params=new URLSearchParams({q:lastSearch.label,r:String(SEARCH_RADIUS_METERS/1000)});
   if(activeIntent)params.set("i",activeIntent);
   const url=location.origin+location.pathname+"#"+params.toString();
-  try{await navigator.clipboard.writeText(url);status("Link copied — anyone can open this exact search.")}catch{status("Copy this link: "+url)}
+  try{await navigator.clipboard.writeText(url);status("Link copied — anyone can open this exact search.");toast("Link copied to your clipboard.")}catch{status("Copy this link: "+url);toast("Couldn’t copy automatically — the link is shown above.","error")}
 }
 function applyHash(){
   const p=new URLSearchParams(location.hash.replace(/^#/,""));
@@ -846,6 +859,7 @@ $("radiusSelect").addEventListener("change",()=>{
   SEARCH_RADIUS_METERS=Math.round(parseFloat($("radiusSelect").value)*1000);
   if(lastSearch)discover(lastSearch.lat,lastSearch.lon,lastSearch.label);
 });
+$("reserveForm").addEventListener("submit",e=>e.preventDefault());
 $("surpriseButton").addEventListener("click",surpriseMe);
 $("shareButton").addEventListener("click",shareSearch);
 

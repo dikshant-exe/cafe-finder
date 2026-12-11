@@ -2,8 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://nominatim.openstreetmap.org https://photon.komoot.io https://overpass-api.de https://overpass.private.coffee https://overpass.kumi.systems https://www.wikidata.org https://tile.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="theme-color" content="#5a2c16">
-  <meta name="description" content="Discover independent cafés around you. Explore places, compare details and save your next coffee stop.">
+  <link rel="canonical" href="https://dikshant-exe.github.io/cafe-finder/">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta property="og:type" content="website"><meta property="og:site_name" content="Roam">
+  <meta property="og:title" content="Roam — Find your next café">
+  <meta property="og:description" content="Discover cafés near you using open map data. Match by mood, compare places and see who is open now. No ads, no tracking, no invented reviews.">
+  <meta property="og:url" content="https://dikshant-exe.github.io/cafe-finder/">
+  <meta property="og:image" content="https://dikshant-exe.github.io/cafe-finder/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="description" content="Roam finds cafés near you from open OpenStreetMap data. Match by mood (study, quiet, social), compare places, see who is open now and request a table. No ads, no tracking, no invented reviews.">
   <title>Roam — Find your next café</title>
   <link rel="preconnect" href="https://unpkg.com"><link rel="preconnect" href="https://tile.openstreetmap.org">
   <link rel="preconnect" href="https://nominatim.openstreetmap.org" crossorigin><link rel="preconnect" href="https://photon.komoot.io" crossorigin>
@@ -12,16 +22,19 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&family=Playfair+Display:wght@500;600;700&display=swap">
   <link rel="icon" type="image/svg+xml" href="logo.svg">
-  <link rel="apple-touch-icon" href="logo.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <a class="skip-link" href="#discover">Skip to cafés</a>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="Roam home"><img class="brand-logo" src="logo.svg" alt="" width="36" height="36"><span>roam<span class="brand-dot">.</span></span></a>
-    <div class="top-note"><span class="pulse"></span> YOUR LOCAL COFFEE GUIDE</div>
+    <a class="brand" href="./" aria-label="Roam — home"><img class="brand-logo" src="logo.svg" alt="" width="36" height="36"><span>roam<span class="brand-dot">.</span></span></a>
+    <nav id="siteNav" class="site-nav" aria-label="Main"><a href="#discover">Discover</a><a href="#how">How it works</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
     <button class="location-button" id="locateButton"><span>⌖</span> Use my location</button>
+    <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="siteNav" aria-label="Open menu"><span></span></button>
   </header>
-  <main>
+  <main id="main">
     <section class="hero">
       <div class="hero-content">
         <p class="eyebrow">FIND YOUR NEW FAVOURITE</p>
@@ -29,7 +42,7 @@
         <p class="hero-copy">Discover independent cafés, hidden corners and familiar favourites around any neighbourhood.</p>
         <form class="search-form" id="searchForm">
           <span class="search-glyph">⌕</span>
-          <input id="placeInput" type="search" placeholder="Try Kathmandu, Thamel, or a landmark…" autocomplete="off" aria-label="Search a city or neighbourhood">
+          <input id="placeInput" type="search" maxlength="120" placeholder="Try Kathmandu, Thamel, or a landmark…" autocomplete="off" aria-label="Search a city or neighbourhood">
           <button type="submit">Explore <span>↗</span></button>
         </form>
         <p class="status-line" id="statusMessage" role="status">Search an area to get started, or allow location access.</p>
@@ -43,12 +56,12 @@
         <span class="visual-star star-a">✳</span><span class="visual-star star-b">✦</span>
       </div>
     </section>
-    <section class="values" aria-label="Why Roam">
+    <section class="values" id="how" aria-label="Why Roam">
       <article><span>01</span><h3>Honest by design</h3><p>Every fact comes from OpenStreetMap. No invented ratings, photos or opening hours — if it isn’t mapped, we say so.</p></article>
       <article><span>02</span><h3>Match your mood</h3><p>Study, stay quiet, meet friends or find a hidden gem. Every score shows the exact tags behind it.</p></article>
       <article><span>03</span><h3>Plan the visit</h3><p>Compare up to three places, see who is open now, and send a table request through the café’s own contact.</p></article>
     </section>
-    <section class="discover" aria-label="Cafe discovery">
+    <section class="discover" id="discover" aria-label="Cafe discovery">
       <div class="section-top"><div><p class="eyebrow">THE NEIGHBOURHOOD EDIT</p><h2 id="sectionTitle">Places worth a pause</h2><p class="section-sub" id="resultMeta">Choose a location to see cafés nearby.</p></div><div class="result-total" id="resultCount">Ready when you are</div></div>
       <div class="toolbar">
         <div class="filter-chips" role="group" aria-label="Filter cafes">
@@ -69,7 +82,7 @@
     </section>
   </main>
   <dialog id="reserveDialog" class="reserve-dialog" aria-labelledby="reserveTitle">
-    <form id="reserveForm" method="dialog" onsubmit="return false">
+    <form id="reserveForm" method="dialog">
       <div class="compare-head"><h3 id="reserveTitle">Request a table</h3><button type="button" id="rsvClose" aria-label="Close">✕</button></div>
       <p class="match-note">Roam doesn’t take bookings and can’t confirm a table. It prepares your request and sends it through the contact the café published itself.</p>
       <div class="rsv-grid">
@@ -84,6 +97,14 @@
       <p class="match-note" id="rsvContact"></p>
     </form>
   </dialog>
-  <footer><a class="brand footer-brand" href="#"><img class="brand-logo" src="logo.svg" alt="" width="36" height="36"><span>roam<span class="brand-dot">.</span></span></a><span>Made for the next good cup.</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap attribution ↗</a></footer>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script><script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script><script src="recommend.js"></script><script src="app.js"></script>
+  <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+  <footer class="site-footer">
+    <div class="footer-main">
+      <a class="brand footer-brand" href="./" aria-label="Roam — home"><img class="brand-logo" src="logo.svg" alt="" width="36" height="36"><span>roam<span class="brand-dot">.</span></span></a>
+      <p>Made for the next good cup. Roam is a personal open-source project by <a href="https://github.com/dikshant-exe" target="_blank" rel="noopener noreferrer">dikshant-exe</a>. It is not affiliated with OpenStreetMap or any café listed.</p>
+    </div>
+    <nav class="footer-links" aria-label="Footer"><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/dikshant-exe/cafe-finder" target="_blank" rel="noopener noreferrer">Source code ↗</a><a href="https://github.com/dikshant-exe/cafe-finder/issues" target="_blank" rel="noopener noreferrer">Report a problem ↗</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap attribution ↗</a><button type="button" id="deleteData" class="link-button">Delete my saved data</button></nav>
+    <p class="footer-copy">© <span id="year">2026</span> Roam. Map data © OpenStreetMap contributors (ODbL).</p>
+  </footer>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script><script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script><script src="site.js"></script><script src="recommend.js"></script><script src="app.js"></script>
 </body></html>

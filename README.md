@@ -71,6 +71,9 @@ The automated browser tests use mocked responses so they are deterministic and r
 - **Service check** — if every data service fails, Roam tests tiles, Nominatim and both Overpass servers from *your* browser and shows which are reachable, so a blocked network or ad-blocker is visible instead of a vague error.
 - **Place sheet** — click a place (card or map pin) for a detail sheet: description, amenities, hours, phone, email, website and social links, all from OpenStreetMap, plus a link to view or fix the listing. If no description exists it says so and links to where one can be added. A real logo is shown only when found (Wikimedia Commons via the brand's Wikidata item, or the café's own `favicon.ico`), requested only when you open that place; otherwise a lettered avatar is used. Nothing is invented.
 - **Map clustering** — nearby pins merge into numbered clusters and expand as you zoom (uses `leaflet.markercluster`; the map still works without it).
+- **Mobile-first layout** with a hamburger menu, no horizontal scrolling at 320–1280 px (tested), skip link, visible focus states and toast messages for success and errors.
+- **Privacy and legal pages** — [privacy](privacy.html) and [terms](terms.html) describe exactly what is stored and which public services your browser contacts; a "Delete my saved data" button clears everything. No cookies, accounts or analytics. These pages are plain-language templates, not legal advice; if you operate Roam commercially, have them reviewed.
+- **Security** — strict Content-Security-Policy, escaped untrusted data, CodeQL and Dependabot, CI security tests, `SECURITY.md`. Only the website files are published to Pages (never tests or scripts).
 - **Recent searches** — your last five areas, stored only in this browser and clearable.
 
 Roam never shows invented ratings, reviews, photos or opening hours. Rating and review links open external map services.
@@ -81,6 +84,8 @@ Every pull request and every push to `main` runs:
 - JavaScript syntax and required-file checks.
 - Unit tests for the recommendation engine (`node --test tests/recommend.test.mjs`).
 - The original Chromium acceptance suite (`tests/browser-smoke.mjs`, unchanged).
+- Layout tests (`tests/layout.mjs`): no horizontal scroll at five widths on every page, mobile menu, no CSP violations.
+- Link/metadata checks (`tests/links.mjs`: broken links and anchors, unique titles, meta descriptions, favicons, `rel=noopener`, alt text) and security tests (`tests/security.test.mjs`).
 - Chromium feature tests (`tests/browser-features.mjs`) for Roam Match, compare, keyboard use and recent searches.
 - On `main` only: GitHub Pages deployment, after all of the above pass.
 
@@ -133,6 +138,8 @@ cafe-finder/
 ├── app.js
 ├── logo.svg
 ├── recommend.js
+├── site.js
+├── privacy.html / terms.html / 404.html
 ├── README.md
 ├── LICENSE
 ├── .gitignore
