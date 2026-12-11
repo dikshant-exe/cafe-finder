@@ -24,7 +24,7 @@ const LEAFLET_STUB = `window.L=(function(){const chain=()=>new Proxy(function(){
 
 const data = { elements: [
   { type: "node", id: 1, lat: 27.718, lon: 85.325, tags: { amenity: "cafe", name: "Laptop Lane", internet_access: "wlan", "internet_access:fee": "no", opening_hours: "Mo-Su 08:00-21:00", indoor_seating: "yes", phone: "+977 1 4000000", website: "https://laptop.example" } },
-  { type: "node", id: 2, lat: 27.719, lon: 85.326, tags: { amenity: "cafe", name: "Garden Pause", outdoor_seating: "yes" } },
+  { type: "node", id: 2, lat: 27.719, lon: 85.326, tags: { amenity: "cafe", name: "Garden Pause", outdoor_seating: "yes", opening_hours: "24/7" } },
   { type: "node", id: 3, lat: 27.7185, lon: 85.3255, tags: { amenity: "cafe", name: "Bare Bones" } }
 ] };
 
@@ -91,6 +91,22 @@ try {
   await page.keyboard.press("Enter");
   assert.equal(await page.locator('[data-intent="quiet"]').getAttribute("aria-pressed"), "true");
 
+
+  // Open now (24/7 place only), surprise me, radius.
+  await page.locator('[data-filter="open"]').click();
+  const openNames = await page.locator(".cafe-name").allInnerTexts();
+  assert.ok(openNames.includes("Garden Pause"), "24/7 place is open now");
+  assert.ok(!openNames.includes("Bare Bones"), "places without listed hours are never claimed open");
+  await page.locator('[data-filter="all"]').click();
+  await page.locator("#surpriseButton").click();
+  assert.match(await page.locator("#statusMessage").innerText(), /Roam picked /);
+  assert.equal(await page.locator(".cafe-card.active").count(), 1);
+  const bodies = [];
+  page.on("request", (r) => { if (r.url().includes("overpass-api.de") && r.method() === "POST") bodies.push(r.postData() || ""); });
+  await page.locator("#radiusSelect").selectOption("1");
+  await page.getByText("3 places shown").waitFor();
+  assert.ok(bodies.some((b) => decodeURIComponent(b).includes("around:1000")), "radius is sent to Overpass");
+
   // Table request: prepares a message, uses only listed contact details, never claims a booking.
   await page.locator(".cafe-card", { hasText: "Laptop Lane" }).locator(".reserve-toggle").click();
   await page.locator("#reserveDialog").waitFor({ state: "visible" });
@@ -137,6 +153,30 @@ try {
   await fb.locator(".cafe-name", { hasText: "Backup Brew" }).waitFor();
   assert.equal(await fb.locator(".cafe-card").count(), 1, "non-cafe categories from the fallback are ignored");
   assert.match(await fb.locator("#statusMessage").innerText(), /backup OpenStreetMap service.*incomplete/);
+
+  // Deep link + on-screen service check after total failure.
+  const dead = await ctx.newPage();
+  await dead.route("https://nominatim.openstreetmap.org/**", (r) => {
+    const u = new URL(r.request().url());
+    if (u.pathname.endsWith("/status")) return r.fulfill({ status: 200, body: "OK" });
+    return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(u.searchParams.get("q") === "cafe" ? [] : [{ lat: "27.7172", lon: "85.3240", display_name: "Thamel, Kathmandu, Nepal", importance: 0.5, place_rank: 20, class: "place", type: "suburb" }]) });
+  });
+  await dead.route("https://overpass-api.de/**", (r) => r.abort());
+  await dead.route("https://overpass.kumi.systems/**", (r) => r.abort());
+  await dead.route("https://*.tile.openstreetmap.org/**", (r) => r.abort());
+  await dead.route("https://tile.openstreetmap.org/**", (r) => r.abort());
+  await dead.route("https://fonts.googleapis.com/**", (r) => r.abort());
+  await dead.route("https://fonts.gstatic.com/**", (r) => r.abort());
+  if (process.env.ROAM_STUB_LEAFLET) await dead.route("https://unpkg.com/**", (r) => r.request().url().endsWith(".js") ? r.fulfill({ status: 200, contentType: "text/javascript", body: LEAFLET_STUB }) : r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await dead.goto("http://127.0.0.1:4174/#q=Thamel&r=2&i=quiet", { waitUntil: "domcontentloaded" });
+  await dead.getByRole("alert").waitFor();
+  assert.equal(await dead.locator("#radiusSelect").inputValue(), "2");
+  assert.equal(await dead.locator('[data-intent="quiet"]').getAttribute("aria-pressed"), "true");
+  await dead.locator(".service-check li").first().waitFor();
+  const check = await dead.locator(".service-check").innerText();
+  assert.match(check, /Nominatim[\s\S]*reachable/);
+  assert.match(check, /overpass-api\.de[\s\S]*blocked or offline/);
+  assert.equal(await dead.locator(".cafe-card").count(), 0, "no fabricated places when every service fails");
 
   assert.deepEqual(errors, [], "no uncaught page errors");
   console.log("Feature tests passed: Roam Match, no-data honesty, compare, keyboard, recent searches, table requests, backup-service fallback.");

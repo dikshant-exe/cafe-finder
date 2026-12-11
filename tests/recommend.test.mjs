@@ -59,3 +59,24 @@ test("compare facts say 'Not listed' for missing tags", () => {
   assert.equal(f["Outdoor seating"], "yes");
   assert.equal(f["Opening hours"], "Not listed");
 });
+
+const { openNow } = createRequire(import.meta.url)("../recommend.js");
+const at = (dayOffset, h, m = 0) => new Date(2026, 11, 7 + dayOffset, h, m); // Mon 7 Dec 2026
+
+test("openNow: simple ranges, closed days, overnight spans", () => {
+  assert.equal(openNow("Mo-Su 08:00-21:00", at(0, 10)), true);
+  assert.equal(openNow("Mo-Su 08:00-21:00", at(0, 22)), false);
+  assert.equal(openNow("Mo-Fr 08:00-18:00; Sa 09:00-14:00; Su off", at(6, 10)), false);
+  assert.equal(openNow("Mo-Fr 08:00-18:00; Sa 09:00-14:00", at(5, 15)), false);
+  assert.equal(openNow("Mo-Su 18:00-02:00", at(1, 1)), true);
+  assert.equal(openNow("Mo-Su 08:00-12:00,14:00-20:00", at(0, 13)), false);
+  assert.equal(openNow("24/7", at(0, 3)), true);
+});
+
+test("openNow: unsupported or missing syntax returns null, never a guess", () => {
+  assert.equal(openNow("Mo-Su sunrise-sunset", at(0, 9)), null);
+  assert.equal(openNow("Mo-Fr 08:00-18:00; PH off", at(0, 9)), null);
+  assert.equal(openNow("by appointment", at(0, 9)), null);
+  assert.equal(openNow("", at(0, 9)), null);
+  assert.equal(openNow(undefined, at(0, 9)), null);
+});
