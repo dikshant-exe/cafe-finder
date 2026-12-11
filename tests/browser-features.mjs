@@ -24,7 +24,7 @@ const LEAFLET_STUB = `window.L=(function(){const chain=()=>new Proxy(function(){
 
 const data = { elements: [
   { type: "node", id: 1, lat: 27.718, lon: 85.325, tags: { amenity: "cafe", name: "Laptop Lane", internet_access: "wlan", "internet_access:fee": "no", opening_hours: "Mo-Su 08:00-21:00", indoor_seating: "yes", phone: "+977 1 4000000", website: "https://laptop.example" } },
-  { type: "node", id: 2, lat: 27.719, lon: 85.326, tags: { amenity: "cafe", name: "Garden Pause", outdoor_seating: "yes", opening_hours: "24/7" } },
+  { type: "node", id: 2, lat: 27.719, lon: 85.326, tags: { amenity: "cafe", name: "Garden Pause", outdoor_seating: "yes", opening_hours: "24/7", description: 'Sunny courtyard <img src=x onerror="window.__x2=true">', "contact:instagram": "garden_pause", "brand:wikidata": "Q123", takeaway: "yes" } },
   { type: "node", id: 3, lat: 27.7185, lon: 85.3255, tags: { amenity: "cafe", name: "Bare Bones" } }
 ] };
 
@@ -38,6 +38,7 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("https://nominatim.openstreetmap.org/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ lat: "27.7172", lon: "85.3240", display_name: "Thamel, Kathmandu, Nepal", importance: 0.5, place_rank: 20, class: "place", type: "suburb" }]) }));
   await page.route("https://overpass-api.de/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data) }));
+  await page.route(/wikidata\.org|wikimedia\.org|laptop\.example/, (r) => r.abort());
   await page.route("https://overpass.kumi.systems/**", (r) => r.abort());
   await page.route("https://overpass.private.coffee/**", (r) => r.abort());
   await page.route("https://photon.komoot.io/**", (r) => r.abort());
@@ -87,6 +88,28 @@ try {
   assert.match(await page.locator("#comparePanel").innerText(), /Not listed/);
   await page.locator("#clearCompare").click();
   assert.equal(await page.locator("#comparePanel").isHidden(), true);
+
+  // Place sheet: description (as text), facts, honest empty state, avatar, Esc closes.
+  await page.locator(".cafe-card", { hasText: "Garden Pause" }).click({ position: { x: 40, y: 20 } });
+  await page.locator("#placeSheet").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#sheetTitle").innerText(), "Garden Pause");
+  assert.match(await page.locator(".sheet-about").innerText(), /Sunny courtyard <img/);
+  assert.equal(await page.locator("#placeSheet img").count() <= 1, true, "description is text, never markup");
+  assert.equal(await page.evaluate(() => window.__x2 === true), false);
+  assert.match(await page.locator("#placeSheet").innerText(), /Takeaway/);
+  assert.equal(await page.locator('#placeSheet a[href="https://www.instagram.com/garden_pause"]').count(), 1);
+  assert.equal(await page.locator("#sheetLogo .avatar").count(), 1, "letter avatar shown when no real logo exists");
+  assert.match(await page.locator(".sheet-about").innerText(), /Sunny/);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#placeSheet").isHidden(), true);
+  await page.locator(".cafe-card", { hasText: "Bare Bones" }).click({ position: { x: 40, y: 20 } });
+  assert.match(await page.locator(".sheet-about").innerText(), /Nobody has written a description/);
+  assert.equal(await page.locator('#placeSheet a[href="https://www.openstreetmap.org/node/3"]').count() > 0, true);
+  await page.locator("#sheetSave").click();
+  assert.match(await page.locator("#sheetSave").innerText(), /Saved/);
+  await page.locator("#sheetClose").click();
+  assert.equal(await page.locator("#placeSheet").isHidden(), true);
+  if (!process.env.ROAM_STUB_LEAFLET) assert.ok(await page.locator(".leaflet-marker-icon").count() > 0, "markers (or clusters) are drawn on the real map");
 
   // Keyboard: the intent buttons are focusable and activate with Enter.
   await page.locator('[data-intent="quiet"]').focus();
