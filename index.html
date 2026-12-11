@@ -11,11 +11,13 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&family=Playfair+Display:wght@500;600;700&display=swap">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="apple-touch-icon" href="logo.svg">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="Roam home"><span class="brand-symbol">r.</span><span>roam<span class="brand-dot">.</span></span></a>
+    <a class="brand" href="#" aria-label="Roam home"><img class="brand-logo" src="logo.svg" alt="" width="36" height="36"><span>roam<span class="brand-dot">.</span></span></a>
     <div class="top-note"><span class="pulse"></span> YOUR LOCAL COFFEE GUIDE</div>
     <button class="location-button" id="locateButton"><span>⌖</span> Use my location</button>
   </header>
@@ -60,7 +62,7 @@
           <div class="panel-heading"><span>NEARBY PLACES</span><span id="panelCount">0 results</span></div>
           <div id="cafeList" class="cafe-list"><div class="welcome-state"><div class="welcome-icon">⌖</div><h3>Where should we look?</h3><p>Search a neighbourhood above or use your current location to discover places around you.</p></div></div>
         </section>
-        <section class="map-panel"><div class="map-topline"><span><i></i> MAP EXPLORER</span><span>© OpenStreetMap</span></div><div id="map" aria-label="Map of nearby cafés"></div><div class="map-legend"><span><i class="legend-cafe"></i> Café</span><span><i class="legend-you"></i> Selected area</span></div></section>
+        <section class="map-panel"><div class="map-topline"><span><i></i> MAP EXPLORER</span><span>© OpenStreetMap</span></div><div id="map" aria-label="Map of nearby cafés"></div><aside id="placeSheet" class="place-sheet" hidden aria-label="Place details"></aside><div class="map-legend"><span><i class="legend-cafe"></i> Café</span><span><i class="legend-you"></i> Selected area</span></div></section>
       </div>
       <section id="comparePanel" class="compare-panel" aria-live="polite" hidden></section>
       <p class="data-note">Place information is community-maintained OpenStreetMap data: nearby places come from the Overpass API and area search uses Nominatim and Photon. Ratings and reviews are opened through external map services when available; Roam never invents venues, ratings or reviews.</p>
@@ -82,6 +84,6 @@
       <p class="match-note" id="rsvContact"></p>
     </form>
   </dialog>
-  <footer><a class="brand footer-brand" href="#"><span class="brand-symbol">r.</span><span>roam<span class="brand-dot">.</span></span></a><span>Made for the next good cup.</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap attribution ↗</a></footer>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script><script src="recommend.js"></script><script src="app.js"></script>
+  <footer><a class="brand footer-brand" href="#"><img class="brand-logo" src="logo.svg" alt="" width="36" height="36"><span>roam<span class="brand-dot">.</span></span></a><span>Made for the next good cup.</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap attribution ↗</a></footer>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script><script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script><script src="recommend.js"></script><script src="app.js"></script>
 </body></html>

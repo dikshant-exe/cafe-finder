@@ -69,6 +69,8 @@ The automated browser tests use mocked responses so they are deterministic and r
 - **Open now** — a filter and badge computed from the place's listed `opening_hours` and your device clock. Hours Roam can't parse (holidays, sunrise, months) are never guessed: the card just says "Hours listed".
 - **Search radius** (1–5 km), **Surprise me** (picks a place that fits your selected goal), **Share search** (a link that reopens the same area, radius and goal).
 - **Service check** — if every data service fails, Roam tests tiles, Nominatim and both Overpass servers from *your* browser and shows which are reachable, so a blocked network or ad-blocker is visible instead of a vague error.
+- **Place sheet** — click a place (card or map pin) for a detail sheet: description, amenities, hours, phone, email, website and social links, all from OpenStreetMap, plus a link to view or fix the listing. If no description exists it says so and links to where one can be added. A real logo is shown only when found (Wikimedia Commons via the brand's Wikidata item, or the café's own `favicon.ico`), requested only when you open that place; otherwise a lettered avatar is used. Nothing is invented.
+- **Map clustering** — nearby pins merge into numbered clusters and expand as you zoom (uses `leaflet.markercluster`; the map still works without it).
 - **Recent searches** — your last five areas, stored only in this browser and clearable.
 
 Roam never shows invented ratings, reviews, photos or opening hours. Rating and review links open external map services.
@@ -129,6 +131,7 @@ cafe-finder/
 ├── index.html
 ├── styles.css
 ├── app.js
+├── logo.svg
 ├── recommend.js
 ├── README.md
 ├── LICENSE

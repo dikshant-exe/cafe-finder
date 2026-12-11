@@ -85,7 +85,7 @@ function distanceKm(a,b){const rad=n=>n*Math.PI/180,dLat=rad(b[0]-a[0]),dLon=rad
 
 function distanceLabel(km){return km<1?Math.round(km*1000)+" m away":km.toFixed(1)+" km away"}
 
-function addressOf(t){return [t["addr:street"],t["addr:suburb"]||t["addr:neighbourhood"],t["addr:city"]||t["addr:town"]].filter(Boolean).join(", ")||t["addr:full"]||t["addr:place"]||t.description||"Address not listed"}
+function addressOf(t){return [t["addr:street"],t["addr:suburb"]||t["addr:neighbourhood"],t["addr:city"]||t["addr:town"]].filter(Boolean).join(", ")||t["addr:full"]||t["addr:place"]||"Address not listed"}
 
 /* Strictly validate elements against the amenity set the query asked for.
    This also makes the enrichment phase idempotent if a server returns
@@ -243,7 +243,9 @@ function friendlyOverpassError(failures){
   return guidance+describeFailures(failures);
 }
 
-function clearMarkers(){if(map)markers.forEach(m=>map.removeLayer(m));markers=[]}
+let clusterLayer=null;
+function clearMarkers(){if(clusterLayer)clusterLayer.clearLayers();if(map)markers.forEach(m=>map.removeLayer(m));markers=[]}
+function clusterIcon(cluster){return L.divIcon({html:`<div class="roam-cluster"><span>${cluster.getChildCount()}</span></div>`,className:"roam-cluster-wrap",iconSize:[42,42]})}
 
 function filteredCafes(){
   let list=[...cafes];
@@ -261,8 +263,10 @@ function pinIcon(selected){return L.divIcon?L.divIcon({className:"roam-pin-wrap"
 function renderMarkers(fit){
   clearMarkers();
   if(!map)return;
+  if(!clusterLayer&&L.markerClusterGroup&&L.divIcon){try{clusterLayer=L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:46,iconCreateFunction:clusterIcon,spiderfyOnMaxZoom:true});map.addLayer(clusterLayer)}catch(e){clusterLayer=null;console.warn("Roam: clustering unavailable",e)}}
   cafes.forEach(c=>{
-    const m=L.marker([c.lat,c.lon],pinIcon(c.id===activeCafeId)?{icon:pinIcon(c.id===activeCafeId),keyboard:false}:{}).addTo(map);
+    const m=L.marker([c.lat,c.lon],pinIcon(c.id===activeCafeId)?{icon:pinIcon(c.id===activeCafeId),keyboard:false}:{});
+    if(clusterLayer)clusterLayer.addLayer(m);else m.addTo(map);
     m.bindPopup(`<strong>${escapeHtml(c.name)}</strong><br>${escapeHtml(c.kind)}<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}">Directions ↗</a>`);
     m.on("click",()=>selectCafe(c.id,false));
     markers.push(m);
@@ -284,6 +288,7 @@ function setIntent(intent){
   document.querySelectorAll("[data-intent]").forEach(b=>{const on=b.dataset.intent===activeIntent;b.classList.toggle("active",on);b.setAttribute("aria-pressed",on)});
   $("sortSelect").value=activeIntent?"match":"distance";
   renderList();
+  refreshSheet();
 }
 function renderCompare(){
   const panel=$("comparePanel");
@@ -301,6 +306,7 @@ function toggleCompare(id){
   else if(compareIds.size>=3){status("You can compare up to three places. Remove one first.");return}
   else compareIds.add(id);
   renderList();
+  refreshSheet();
 }
 function loadHistory(){try{const v=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");return Array.isArray(v)?v.filter(x=>typeof x==="string").slice(0,5):[]}catch{return[]}}
 function remember(label){
@@ -327,7 +333,7 @@ function openBadge(c){
 function cardHtml(c){
   const isSaved=saved.has(c.id);
   const icon=c.amenity==="restaurant"?"🍽":c.amenity==="coffee_shop"?"☕":"♨";
-  return `<article class="cafe-card ${activeCafeId===c.id?"active":""}" data-id="${escapeHtml(c.id)}" tabindex="0" role="button" aria-label="Show ${escapeHtml(c.name)} on map"><div class="cafe-icon" aria-hidden="true">${icon}</div><div class="cafe-info"><h3 class="cafe-name">${escapeHtml(c.name)}</h3><p class="cafe-address">${escapeHtml(c.address)}</p><div class="cafe-tags"><span class="cafe-tag">${escapeHtml(c.kind)}</span>${c.cuisine?`<span class="cafe-tag">${escapeHtml(c.cuisine.replace(/;/g,", "))}</span>`:""}${openBadge(c)}</div>${matchHtml(c)}<div class="cafe-actions"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name+" "+c.address)}" target="_blank" rel="noopener noreferrer">Reviews & details ↗</a><a href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener noreferrer">Directions ↗</a>${c.website?`<a href="${escapeHtml(c.website)}" target="_blank" rel="noopener noreferrer">Website ↗</a>`:""}<button type="button" class="reserve-toggle">Request a table</button><button type="button" class="compare-toggle" aria-pressed="${compareIds.has(c.id)}">${compareIds.has(c.id)?"✓ Comparing":"+ Compare"}</button></div></div><div><button class="save-button ${isSaved?"saved":""}" type="button" aria-label="${isSaved?"Remove saved place":"Save place"}" title="Save place">${isSaved?"♥":"♡"}</button><div class="cafe-distance">${distanceLabel(c.distance)}</div></div></article>`;
+  return `<article class="cafe-card ${activeCafeId===c.id?"active":""}" data-id="${escapeHtml(c.id)}" tabindex="0" role="button" aria-label="Show ${escapeHtml(c.name)} on map">${avatarHtml(c)}<div class="cafe-info"><h3 class="cafe-name">${escapeHtml(c.name)}</h3><p class="cafe-address">${escapeHtml(c.address)}</p><div class="cafe-tags"><span class="cafe-tag">${escapeHtml(c.kind)}</span>${c.cuisine?`<span class="cafe-tag">${escapeHtml(c.cuisine.replace(/;/g,", "))}</span>`:""}${openBadge(c)}</div>${matchHtml(c)}<div class="cafe-actions"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name+" "+c.address)}" target="_blank" rel="noopener noreferrer">Reviews & details ↗</a><a href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener noreferrer">Directions ↗</a>${c.website?`<a href="${escapeHtml(c.website)}" target="_blank" rel="noopener noreferrer">Website ↗</a>`:""}<button type="button" class="reserve-toggle">Request a table</button><button type="button" class="compare-toggle" aria-pressed="${compareIds.has(c.id)}">${compareIds.has(c.id)?"✓ Comparing":"+ Compare"}</button></div></div><div><button class="save-button ${isSaved?"saved":""}" type="button" aria-label="${isSaved?"Remove saved place":"Save place"}" title="Save place">${isSaved?"♥":"♡"}</button><div class="cafe-distance">${distanceLabel(c.distance)}</div></div></article>`;
 }
 
 function renderList(){
@@ -367,17 +373,19 @@ function selectCafe(id,openPopup){
   const c=cafes.find(x=>x.id===id);
   if(!c)return;
   renderList();
+  openSheet(c);
   if(!map)return;
   map.panTo([c.lat,c.lon]);
   markers.forEach((mk,i)=>{if(mk.setIcon&&pinIcon(false))mk.setIcon(pinIcon(cafes[i]&&cafes[i].id===id))});
   const m=markers[cafes.findIndex(x=>x.id===id)];
-  if(m&&openPopup)m.openPopup();
+  if(m&&openPopup){if(clusterLayer&&clusterLayer.zoomToShowLayer)clusterLayer.zoomToShowLayer(m,()=>m.openPopup());else m.openPopup()}
 }
 
 function toggleSaved(id){
   if(saved.has(id))saved.delete(id);else saved.add(id);
   try{localStorage.setItem("roam-saved-cafes",JSON.stringify([...saved]))}catch{status("Saved places are unavailable because browser storage is blocked.")}
   renderList();
+  refreshSheet();
 }
 
 function showError(message,retryFn){
@@ -411,7 +419,7 @@ async function discover(lat,lon,label){
   restaurantsUnavailable=false;
   lastSearch={lat,lon,label};
   status("Finding cafés around "+label+"…");
-  $("cafeList").innerHTML='<div class="loading-state"><div class="spinner"></div>Finding places around you…</div>';
+  $("cafeList").innerHTML='<div class="loading-state"><div class="skeletons" aria-hidden="true"><div class="skeleton"><i></i><div><b></b><u></u></div></div><div class="skeleton"><i></i><div><b></b><u></u></div></div><div class="skeleton"><i></i><div><b></b><u></u></div></div><div class="skeleton"><i></i><div><b></b><u></u></div></div></div><div class="spinner"></div>Finding places around you…</div>';
   $("resultCount").textContent="Searching…";
   $("panelCount").textContent="Searching";
   if(map){
@@ -667,6 +675,103 @@ $("searchForm").addEventListener("submit",e=>{e.preventDefault();searchPlace($("
 document.querySelectorAll("[data-place]").forEach(b=>b.addEventListener("click",()=>{$("placeInput").value=b.dataset.place;searchPlace(b.dataset.place)}));
 document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{activeFilter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderList()}));
 $("sortSelect").addEventListener("change",renderList);
+
+/* ---- Place sheet: logo, description and everything OpenStreetMap lists ---- */
+let sheetId=null;
+const logoCache=new Map();
+function hueOf(name){let h=0;for(const ch of String(name))h=(h*31+ch.codePointAt(0))%360;return 18+(h%30)}
+function initialOf(name){const g=Array.from(String(name||"").trim().replace(/^[^\p{L}\p{N}]+/u,""))[0];return(g||"☕").toUpperCase()}
+function avatarHtml(c,size){return `<div class="cafe-icon avatar${size==="lg"?" avatar-lg":""}" style="--h:${hueOf(c.name)}" aria-hidden="true"><span>${escapeHtml(initialOf(c.name))}</span></div>`}
+function socialUrl(kind,value){
+  const v=String(value||"").trim();if(!v)return null;
+  if(/^https?:\/\//i.test(v))return safeHttpUrl(v);
+  const handle=v.replace(/^@/,"");if(!/^[A-Za-z0-9._-]{1,60}$/.test(handle))return null;
+  return kind==="instagram"?"https://www.instagram.com/"+handle:"https://www.facebook.com/"+handle;
+}
+function osmUrl(c){const m=String(c.id).match(/^(node|way|relation)-(\d+)$/);return m?"https://www.openstreetmap.org/"+m[1]+"/"+m[2]:null}
+function pretty(v){return String(v).replace(/_/g," ").replace(/;/g,", ")}
+function hoursHtml(h){return String(h).split(";").map(x=>x.trim()).filter(Boolean).map(x=>`<li>${escapeHtml(x)}</li>`).join("")}
+function amenityChips(t){
+  const chips=[],yes=v=>v==="yes"||v==="customers"||v==="free"||v==="wlan";
+  if(yes(t.internet_access))chips.push("Wi-Fi"+(t["internet_access:fee"]==="no"?" (free)":""));
+  if(yes(t.outdoor_seating))chips.push("Outdoor seating");
+  if(yes(t.indoor_seating))chips.push("Indoor seating");
+  if(yes(t.takeaway))chips.push("Takeaway");
+  if(yes(t.delivery))chips.push("Delivery");
+  if(t.wheelchair==="yes")chips.push("Wheelchair accessible");else if(t.wheelchair==="limited")chips.push("Wheelchair: limited");
+  if(t["diet:vegetarian"]==="yes"||t["diet:vegetarian"]==="only")chips.push("Vegetarian options");
+  if(t["diet:vegan"]==="yes"||t["diet:vegan"]==="only")chips.push("Vegan options");
+  if(yes(t.air_conditioning))chips.push("Air conditioning");
+  if(t.smoking==="no")chips.push("Non-smoking");
+  const pay=Object.keys(t).filter(k=>/^payment:/.test(k)&&t[k]==="yes").map(k=>k.slice(8).replace(/_/g," "));
+  if(pay.length)chips.push("Pays: "+pay.slice(0,4).join(", "));
+  return chips;
+}
+function sheetHtml(c){
+  const t=c.tags||{};
+  const desc=t["description:en"]||t.description||"";
+  const phone=c.phone,mail=t.email||t["contact:email"];
+  const ig=socialUrl("instagram",t["contact:instagram"]||t.instagram),fb=socialUrl("facebook",t["contact:facebook"]||t.facebook);
+  const o=Rec?Rec.openNow(c.opening):null;
+  const chips=amenityChips(t),osm=osmUrl(c),m=matchHtml(c);
+  const row=(k,v)=>v?`<div class="sheet-row"><dt>${k}</dt><dd>${v}</dd></div>`:"";
+  const links=[c.website?`<a href="${escapeHtml(c.website)}" target="_blank" rel="noopener noreferrer">Website ↗</a>`:"",ig?`<a href="${escapeHtml(ig)}" target="_blank" rel="noopener noreferrer">Instagram ↗</a>`:"",fb?`<a href="${escapeHtml(fb)}" target="_blank" rel="noopener noreferrer">Facebook ↗</a>`:""].filter(Boolean).join(" · ");
+  return `<button type="button" class="sheet-close" id="sheetClose" aria-label="Close details">✕</button>
+  <header class="sheet-head"><div class="sheet-logo" id="sheetLogo">${avatarHtml(c,"lg")}</div><div><p class="sheet-kind">${escapeHtml(c.kind)}${o===true?' · <b class="tag-open-text">Open now</b>':o===false?" · Closed now":""}</p><h3 id="sheetTitle">${escapeHtml(c.name)}</h3><p class="sheet-addr">${escapeHtml(c.address)} · ${distanceLabel(c.distance)}</p></div></header>
+  <section class="sheet-about"><h4>About</h4>${desc?`<p>${escapeHtml(desc)}</p><p class="match-note">Description written by OpenStreetMap contributors.</p>`:`<p class="sheet-empty">Nobody has written a description for this place on OpenStreetMap yet.${osm?` <a href="${osm}" target="_blank" rel="noopener noreferrer">Add one ↗</a>`:""}</p>`}</section>
+  ${chips.length?`<section><h4>Good to know</h4><div class="sheet-chips">${chips.map(x=>`<span>${escapeHtml(x)}</span>`).join("")}</div></section>`:""}
+  <dl class="sheet-facts">
+    ${row("Hours",c.opening?`<ul class="sheet-hours">${hoursHtml(c.opening)}</ul>`:"")}
+    ${row("Cuisine",c.cuisine?escapeHtml(pretty(c.cuisine)):"")}
+    ${row("Phone",phone?`<a href="tel:${escapeHtml((phoneDigits(phone)||{}).tel||"")}">${escapeHtml(String(phone).split(/[;,]/)[0])}</a>`:"")}
+    ${row("Email",mail&&/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(String(mail).split(";")[0].trim())?`<a href="mailto:${escapeHtml(String(mail).split(";")[0].trim())}">${escapeHtml(String(mail).split(";")[0].trim())}</a>`:"")}
+    ${row("Online",links)}
+  </dl>
+  ${m?`<section class="sheet-match"><h4>Roam Match</h4>${m}</section>`:""}
+  <div class="sheet-actions"><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener noreferrer">Directions ↗</a><button type="button" class="btn ghost" id="sheetReserve">Request a table</button><button type="button" class="btn ghost" id="sheetSave">${saved.has(c.id)?"♥ Saved":"♡ Save"}</button><button type="button" class="btn ghost" id="sheetCompare">${compareIds.has(c.id)?"✓ Comparing":"+ Compare"}</button></div>
+  <p class="match-note">Listing data © OpenStreetMap contributors${osm?` · <a href="${osm}" target="_blank" rel="noopener noreferrer">View or fix this listing ↗</a>`:""}. Logo shown only if the café’s own website or Wikimedia provides one.</p>`;
+}
+function openSheet(c){
+  const el=$("placeSheet");if(!el)return;
+  sheetId=c.id;el.hidden=false;el.innerHTML=sheetHtml(c);el.scrollTop=0;
+  $("sheetClose").addEventListener("click",closeSheet);
+  $("sheetReserve").addEventListener("click",()=>openReserve(c.id));
+  $("sheetSave").addEventListener("click",()=>toggleSaved(c.id));
+  $("sheetCompare").addEventListener("click",()=>toggleCompare(c.id));
+  loadLogo(c);
+}
+function refreshSheet(){if(!sheetId)return;const c=cafes.find(x=>x.id===sheetId);if(!c){closeSheet();return}const el=$("placeSheet"),top=el.scrollTop;openSheet(c);el.scrollTop=top}
+function closeSheet(){sheetId=null;const el=$("placeSheet");if(el){el.hidden=true;el.innerHTML=""}}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sheetId&&!($("reserveDialog")||{}).open)closeSheet()});
+
+/* Real logos only: Wikimedia Commons (via the brand's Wikidata item) or the café's own favicon.
+   Requested only when a place is opened; falls back silently to the lettered avatar. */
+async function wikidataLogo(qid){
+  if(!/^Q\d+$/.test(qid||""))return null;
+  const r=await fetch("https://www.wikidata.org/wiki/Special:EntityData/"+qid+".json",{cache:"force-cache"});
+  if(!r.ok)return null;
+  const d=await r.json(),claims=d&&d.entities&&d.entities[qid]&&d.entities[qid].claims,file=claims&&claims.P154&&claims.P154[0]&&claims.P154[0].mainsnak&&claims.P154[0].mainsnak.datavalue&&claims.P154[0].mainsnak.datavalue.value;
+  return typeof file==="string"?"https://commons.wikimedia.org/wiki/Special:FilePath/"+encodeURIComponent(file)+"?width=160":null;
+}
+function tryImage(src){return new Promise(resolve=>{const img=new Image();img.referrerPolicy="no-referrer";img.alt="";img.onload=()=>resolve(img.naturalWidth>=24?img:null);img.onerror=()=>resolve(null);img.src=src})}
+async function loadLogo(c){
+  const id=c.id;
+  let src=logoCache.get(id);
+  if(src===undefined){
+    src=null;
+    try{
+      const t=c.tags||{};
+      const wd=await wikidataLogo(t["brand:wikidata"]||t["operator:wikidata"]).catch(()=>null);
+      const candidates=[wd,c.website?new URL(c.website).origin+"/favicon.ico":null].filter(Boolean);
+      for(const u of candidates){const img=await tryImage(u);if(img){src=u;break}}
+    }catch{src=null}
+    logoCache.set(id,src);
+  }
+  if(!src||sheetId!==id)return;
+  const box=$("sheetLogo");if(!box)return;
+  const img=document.createElement("img");img.src=src;img.alt="";img.referrerPolicy="no-referrer";img.className="sheet-logo-img";
+  box.innerHTML="";box.appendChild(img);
+}
 
 /* ---- Table requests: honest by design ----
    Roam is not a booking system and has no agreement with any café. It prepares
