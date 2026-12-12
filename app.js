@@ -81,14 +81,19 @@ function snapshotOf(c){const{distance,...rest}=c;return rest}
 
 /* ---- Offline: keep the last successful search so it can be shown without a connection ---- */
 const LAST_KEY="roam-last-search-v1";
-function rememberLast(lat,lon,label){try{localStorage.setItem(LAST_KEY,JSON.stringify({lat,lon,label,at:Date.now(),places:cafes.slice(0,120).map(snapshotOf)}))}catch{}}
+/* Privacy: searches made from your device location are never stored, and the search centre itself is not stored
+   (it is re-derived from the public café coordinates), so no personal position is kept. */
+function rememberLast(label){if(label==="your current location")return;try{localStorage.setItem(LAST_KEY,JSON.stringify({label,at:Date.now(),places:cafes.slice(0,120).map(p=>{const{distance,...rest}=p;return rest})}))}catch{}}
 function offlineBanner(on,text){const b=$("offlineBanner");if(!b)return;b.hidden=!on;if(text)b.textContent=text}
 function loadLastSearch(){
   let last;try{last=JSON.parse(localStorage.getItem(LAST_KEY)||"null")}catch{}
-  if(!last||!Array.isArray(last.places)||!last.places.length||!Number.isFinite(last.lat))return false;
+  if(!last||!Array.isArray(last.places)||!last.places.length)return false;
   const mins=Math.max(1,Math.round((Date.now()-last.at)/60000)),ago=mins<90?mins+" min":Math.round(mins/60)+" h";
-  lastSearch={lat:last.lat,lon:last.lon,label:last.label};
-  cafes=last.places.filter(p=>p&&typeof p.id==="string"&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)).map(p=>({...p,distance:distanceKm([last.lat,last.lon],[p.lat,p.lon])}));
+  const ok=last.places.filter(p=>p&&typeof p.id==="string"&&typeof p.name==="string"&&Number.isFinite(p.lat)&&Number.isFinite(p.lon));
+  if(!ok.length)return false;
+  const cLat=ok.reduce((s,p)=>s+p.lat,0)/ok.length,cLon=ok.reduce((s,p)=>s+p.lon,0)/ok.length;
+  lastSearch={lat:cLat,lon:cLon,label:last.label};
+  cafes=ok.map(p=>({...p,distance:distanceKm([cLat,cLon],[p.lat,p.lon])}));
   renderMarkers(true);renderList();
   offlineBanner(true,"You’re offline. Showing your last search ("+last.label+", saved "+ago+" ago). Opening hours and details may be out of date.");
   status("Offline: showing your last search near "+last.label+".");
@@ -558,7 +563,7 @@ async function discover(lat,lon,label){
     }
     if(id!==sequence)return;
     cafes=core.map(c=>({...c,distance:distanceKm([lat,lon],[c.lat,c.lon])}));
-    rememberLast(lat,lon,label);
+    rememberLast(label);
     hasSearched=true;
     activeCafeId=null;
     renderMarkers(true);
