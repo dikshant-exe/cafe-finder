@@ -79,6 +79,28 @@ const AMEN={wifi:["Wi-Fi",t=>["wlan","yes","free"].includes(t.internet_access)],
 function findPlace(id){return cafes.find(x=>x.id===id)||savedPlaces.get(id)||null}
 function snapshotOf(c){const{distance,...rest}=c;return rest}
 
+/* ---- Offline: keep the last successful search so it can be shown without a connection ---- */
+const LAST_KEY="roam-last-search-v1";
+/* Privacy: searches made from your device location are never stored, and the search centre itself is not stored
+   (it is re-derived from the public café coordinates), so no personal position is kept. */
+function rememberLast(label){if(label==="your current location")return;try{localStorage.setItem(LAST_KEY,JSON.stringify({label,at:Date.now(),places:cafes.slice(0,120).map(p=>{const{distance,...rest}=p;return rest})}))}catch{}}
+function offlineBanner(on,text){const b=$("offlineBanner");if(!b)return;b.hidden=!on;if(text)b.textContent=text}
+function loadLastSearch(){
+  let last;try{last=JSON.parse(localStorage.getItem(LAST_KEY)||"null")}catch{}
+  if(!last||!Array.isArray(last.places)||!last.places.length)return false;
+  const mins=Math.max(1,Math.round((Date.now()-last.at)/60000)),ago=mins<90?mins+" min":Math.round(mins/60)+" h";
+  const ok=last.places.filter(p=>p&&typeof p.id==="string"&&typeof p.name==="string"&&Number.isFinite(p.lat)&&Number.isFinite(p.lon));
+  if(!ok.length)return false;
+  const cLat=ok.reduce((s,p)=>s+p.lat,0)/ok.length,cLon=ok.reduce((s,p)=>s+p.lon,0)/ok.length;
+  lastSearch={lat:cLat,lon:cLon,label:last.label};
+  cafes=ok.map(p=>({...p,distance:distanceKm([cLat,cLon],[p.lat,p.lon])}));
+  renderMarkers(true);renderList();
+  offlineBanner(true,"You’re offline. Showing your last search ("+last.label+", saved "+ago+" ago). Opening hours and details may be out of date.");
+  status("Offline: showing your last search near "+last.label+".");
+  return true;
+}
+window.addEventListener("offline",()=>{offlineBanner(true,"You’re offline. New searches and map tiles need a connection.");if(!cafes.length)loadLastSearch()});
+window.addEventListener("online",()=>{offlineBanner(false);toast("Back online.")});
 function status(message){$("statusMessage").textContent=message}
 /* Toasts: polite live region, never role="alert" (the inline error note owns that). */
 function toast(message,kind){
@@ -541,6 +563,7 @@ async function discover(lat,lon,label){
     }
     if(id!==sequence)return;
     cafes=core.map(c=>({...c,distance:distanceKm([lat,lon],[c.lat,c.lon])}));
+    rememberLast(label);
     hasSearched=true;
     activeCafeId=null;
     renderMarkers(true);
@@ -1087,3 +1110,4 @@ document.querySelectorAll("[data-intent]").forEach(b=>b.addEventListener("click"
 renderHistory();
 initMap();
 if(location.hash.length>1)applyHash();
+else if(navigator.onLine===false){offlineBanner(true,"You’re offline.");loadLastSearch()}

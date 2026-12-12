@@ -161,3 +161,5 @@ input,select,textarea,button{max-width:100%}
 .note-label{display:block;margin-top:12px;font-size:10px;letter-spacing:1px;font-weight:800;color:#a0735a;text-transform:uppercase}
 #sheetVisited[aria-pressed="true"]{background:#e6f2e6;border-color:#2f6b3d;color:#2f6b3d}
 .passport-stat b{color:#2f6b3d}
+
+.offline-banner{position:sticky;top:0;z-index:1200;background:#2e1c12;color:#fff;font-size:12px;font-weight:700;padding:9px 16px;text-align:center}.offline-banner[hidden]{display:none}

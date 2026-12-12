@@ -40,4 +40,9 @@
     var b = document.getElementById(id);
     if (b) b.addEventListener("click", deleteData);
   });
+
+  /* Offline shell. Skipped under automated browsers unless a test opts in, so mocked-network tests stay deterministic. */
+  if ("serviceWorker" in navigator && window.isSecureContext && (!navigator.webdriver || window.__roamAllowSW)) {
+    window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+  }
 })();

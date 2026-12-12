@@ -37,6 +37,8 @@ jobs:
           node --check scripts/daily-ai-improver.mjs
           node --check tests/browser-smoke.mjs
           node --check tests/browser-features.mjs
+          node --check tests/offline.mjs
+          node --check sw.js
       - name: Unit and security tests
         run: node --test tests/recommend.test.mjs tests/security.test.mjs
       - name: Link, title, meta and asset check
@@ -81,6 +83,8 @@ jobs:
         run: node tests/browser-features.mjs
       - name: Run layout tests (no horizontal scroll, mobile menu, CSP)
         run: node tests/layout.mjs
+      - name: Offline shell test
+        run: node tests/offline.mjs
 
   deploy:
     if: github.event_name != 'pull_request'
@@ -102,7 +106,7 @@ jobs:
       - name: Assemble site (publish only the website, never tests or scripts)
         run: |
           mkdir _site
-          cp index.html privacy.html terms.html 404.html styles.css app.js recommend.js site.js logo.svg og-image.png manifest.webmanifest robots.txt sitemap.xml _site/
+          cp index.html privacy.html terms.html 404.html styles.css app.js recommend.js site.js sw.js logo.svg og-image.png manifest.webmanifest robots.txt sitemap.xml _site/
           cp -r icons _site/icons
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
