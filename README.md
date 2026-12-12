@@ -74,6 +74,9 @@ The automated browser tests use mocked responses so they are deterministic and r
 - **Mobile-first layout** with a hamburger menu, no horizontal scrolling at 320–1280 px (tested), skip link, visible focus states and toast messages for success and errors.
 - **Privacy and legal pages** — [privacy](privacy.html) and [terms](terms.html) describe exactly what is stored and which public services your browser contacts; a "Delete my saved data" button clears everything. No cookies, accounts or analytics. These pages are plain-language templates, not legal advice; if you operate Roam commercially, have them reviewed.
 - **Security** — strict Content-Security-Policy, escaped untrusted data, CodeQL and Dependabot, CI security tests, `SECURITY.md`. Only the website files are published to Pages (never tests or scripts).
+- **Directions that land on the right place** — links carry the café's name with the map centred on its OpenStreetMap position, so Google Maps resolves the actual business instead of the nearest building; the exact-pin walking route and OpenStreetMap directions are one click away. Walking time is shown as a labelled estimate.
+- **Saved places that persist** — saved places keep their details, so the *Saved* filter works without searching again; export them as CSV. **Share place** copies a link that reopens the same area and selects that café.
+- **Photos and logos** only when the OpenStreetMap listing links a Wikimedia Commons file or image URL, or the brand has a Wikidata logo / the café site serves its own icon. Roam has no Google reviews or photos: Google's data needs a paid API key that cannot safely live in a static site, so reviews open on Google Maps instead.
 - **Recent searches** — your last five areas, stored only in this browser and clearable.
 
 Roam never shows invented ratings, reviews, photos or opening hours. Rating and review links open external map services.
