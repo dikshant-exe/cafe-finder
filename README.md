@@ -204,3 +204,7 @@ MIT — see [LICENSE](LICENSE).
 - **Best in this area, by mood** – the top match per mood from listed OpenStreetMap tags only; a mood with too little data says so instead of guessing.
 - **How complete is the map here?** – what share of the places list hours, website, phone, Wi-Fi, outdoor seating and takeaway, with a link to improve the area on OpenStreetMap.
 - **Export saved as GPX** (works with OsmAnd, Organic Maps and similar) and an **Open in your maps app** `geo:` link in each place sheet. These use no Google services.
+
+## Self-hosted map libraries
+
+The published site serves Leaflet 1.9.4 and leaflet.markercluster 1.5.3 from its own `vendor/` folder instead of loading them from a CDN, and its Content-Security-Policy no longer allows any third-party script host. `scripts/assemble-site.mjs` downloads the packages in CI, refuses to continue if the Leaflet files don't match the official integrity hashes, and rewrites the page. CI runs the feature, layout and offline tests against that exact published build before it can deploy. (The source `index.html` still points at the CDN so local development needs no build step.)
