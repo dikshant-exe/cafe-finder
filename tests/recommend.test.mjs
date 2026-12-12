@@ -60,7 +60,7 @@ test("compare facts say 'Not listed' for missing tags", () => {
   assert.equal(f["Opening hours"], "Not listed");
 });
 
-const { openNow } = createRequire(import.meta.url)("../recommend.js");
+const { openNow, closesInMinutes } = createRequire(import.meta.url)("../recommend.js");
 const at = (dayOffset, h, m = 0) => new Date(2026, 11, 7 + dayOffset, h, m); // Mon 7 Dec 2026
 
 test("openNow: simple ranges, closed days, overnight spans", () => {
@@ -79,4 +79,11 @@ test("openNow: unsupported or missing syntax returns null, never a guess", () =>
   assert.equal(openNow("by appointment", at(0, 9)), null);
   assert.equal(openNow("", at(0, 9)), null);
   assert.equal(openNow(undefined, at(0, 9)), null);
+});
+
+test("closesInMinutes: only when open under a simple rule", () => {
+  assert.equal(closesInMinutes("Mo-Su 08:00-21:00", at(0, 20, 30)), 30);
+  assert.equal(closesInMinutes("Mo-Su 08:00-21:00", at(0, 22)), null);
+  assert.equal(closesInMinutes("24/7", at(0, 10)), null);
+  assert.equal(closesInMinutes("Mo-Su 08:00-21:00; PH off", at(0, 20, 30)), null);
 });

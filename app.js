@@ -409,6 +409,7 @@ function renderHistory(){
 function openBadge(c){
   if(!c.opening)return"";
   const o=Rec?Rec.openNow(c.opening):null;
+  if(o===true){const left=Rec.closesInMinutes?Rec.closesInMinutes(c.opening):null;if(left!==null&&left<=60)return'<span class="cafe-tag tag-closing" title="Based on the hours listed in OpenStreetMap and your device clock">⏳ Closes in '+left+' min</span>'}
   if(o===true)return'<span class="cafe-tag tag-open" title="Based on the hours listed in OpenStreetMap and your device clock">● Open now</span>';
   if(o===false)return'<span class="cafe-tag tag-closed" title="Based on the hours listed in OpenStreetMap and your device clock">Closed now</span>';
   return'<span class="cafe-tag">Hours listed</span>';
@@ -993,8 +994,36 @@ async function shareSearch(){
   const url=location.origin+location.pathname+"#"+params.toString();
   try{await navigator.clipboard.writeText(url);status("Link copied — anyone can open this exact search.");toast("Link copied to your clipboard.")}catch{status("Copy this link: "+url);toast("Couldn’t copy automatically — the link is shown above.","error")}
 }
+/* ---- Share your saved list as a link (names + positions only, no personal data) ---- */
+function listLink(){
+  const items=[...savedPlaces.values()].slice(0,15).map(p=>[p.name.slice(0,60),+p.lat.toFixed(5),+p.lon.toFixed(5)]);
+  return location.origin+location.pathname+"#c="+encodeURIComponent(JSON.stringify(items));
+}
+async function shareList(){
+  if(!savedPlaces.size){toast("Save at least one place first.","error");return}
+  const url=listLink();
+  try{await navigator.clipboard.writeText(url);toast("List link copied ("+Math.min(15,savedPlaces.size)+" places, max 15).")}catch{window.prompt("Copy this link:",url)}
+}
+function importList(raw){
+  let arr;try{arr=JSON.parse(raw)}catch{return}
+  if(!Array.isArray(arr))return;
+  const items=arr.slice(0,15).filter(x=>Array.isArray(x)&&typeof x[0]==="string"&&Number.isFinite(x[1])&&Number.isFinite(x[2])&&Math.abs(x[1])<=90&&Math.abs(x[2])<=180).map(x=>({id:"shared-"+x[1]+"-"+x[2],name:x[0].slice(0,60)||"Unnamed café",lat:x[1],lon:x[2],address:"Address not listed",kind:"Café",amenity:"cafe",tags:{}}));
+  const box=$("shareBanner");if(!items.length||!box)return;
+  box.hidden=false;
+  box.innerHTML="<b>Someone shared "+items.length+" place"+(items.length===1?"":"s")+" with you:</b> "+items.map(p=>escapeHtml(p.name)).join(", ")+'. <button type="button" class="btn" id="importSave">Save to my list</button> <button type="button" class="btn ghost" id="importDismiss">Dismiss</button>';
+  $("importDismiss").addEventListener("click",()=>{box.hidden=true;history.replaceState(null,"",location.pathname)});
+  $("importSave").addEventListener("click",()=>{
+    items.forEach(p=>{saved.add(p.id);savedPlaces.set(p.id,p)});
+    try{localStorage.setItem("roam-saved-cafes",JSON.stringify([...saved]));localStorage.setItem(SAVED_KEY,JSON.stringify([...savedPlaces.values()]))}catch{status("Could not save: browser storage is blocked.")}
+    box.hidden=true;history.replaceState(null,"",location.pathname);toast("Saved "+items.length+" shared place"+(items.length===1?"":"s")+".");
+    const chip=document.querySelector('[data-filter="saved"]');if(chip)chip.click();
+  });
+}
+$("shareListButton").addEventListener("click",shareList);
+
 function applyHash(){
   const p=new URLSearchParams(location.hash.replace(/^#/,""));
+  if(p.get("c"))importList(p.get("c"));
   const r=parseFloat(p.get("r"));
   if([1,2,3.5,5].includes(r)){SEARCH_RADIUS_METERS=r*1000;$("radiusSelect").value=String(r)}
   const i=p.get("i");if(i&&Rec&&Rec.INTENTS[i])setIntent(i);

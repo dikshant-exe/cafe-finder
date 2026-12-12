@@ -183,6 +183,22 @@ try {
   assert.match(stored[0], /Laptop Lane/);
   assert.match(stored[1], /Window seat/);
   await page.locator("#sheetClose").click();
+  // Share list link round-trip (new page, same mocked services).
+  await page.locator('[data-filter="saved"]').click();
+  const before = await page.locator(".cafe-card").count();
+  await page.locator('[data-filter="all"]').click();
+  const link = "http://127.0.0.1:4174/#c=" + encodeURIComponent(JSON.stringify([["Shared <b>Cafe</b>", 27.7, 85.3], ["Bad", 999, 0]]));
+  const imp = await ctx.newPage();
+  await imp.route("https://**/*", (r) => r.abort());
+  await imp.route("https://unpkg.com/**", (r) => r.request().url().endsWith(".js") ? r.fulfill({ status: 200, contentType: "text/javascript", body: LEAFLET_STUB }) : r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await imp.goto(link);
+  await imp.locator("#shareBanner:not([hidden])").waitFor();
+  assert.match(await imp.locator("#shareBanner").innerText(), /shared 1 place/);
+  assert.equal(await imp.locator("#shareBanner b b, #shareBanner script").count(), 0, "names are escaped");
+  await imp.locator("#importSave").click();
+  assert.equal(await imp.locator(".cafe-card").count(), 1);
+  assert.match(await imp.locator(".cafe-name").innerText(), /Shared <b>Cafe<\/b>/);
+  await imp.close();
   // "/" focuses search.
   await page.locator("body").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("/");

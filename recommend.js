@@ -145,6 +145,33 @@
     };
   }
 
+  /* Minutes until closing if the place is open right now under a simple rule; null when unknown or closed. */
+  function closesInMinutes(opening, now) {
+    if (openNow(opening, now) !== true) return null;
+    var text = String(opening).trim();
+    if (/^24\/7$/.test(text)) return null;
+    var date = now || new Date();
+    var today = (date.getDay() + 6) % 7, minutes = date.getHours() * 60 + date.getMinutes(), yesterday = (today + 6) % 7;
+    var best = null, rules = text.split(";");
+    for (var i = 0; i < rules.length; i++) {
+      var m = rules[i].trim().match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?)(?:\s*,\s*(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?)*)?\s*(\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}(?:\s*,\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})*)$/);
+      if (!m) continue;
+      var days = m[1] ? parseDays(m[1]) : [0, 1, 2, 3, 4, 5, 6];
+      if (!days) continue;
+      var ranges = m[2].split(",");
+      for (var r = 0; r < ranges.length; r++) {
+        var t = ranges[r].match(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/);
+        var start = +t[1] * 60 + +t[2], end = +t[3] * 60 + +t[4], left = null;
+        if (end <= start) {
+          if (days.indexOf(today) !== -1 && minutes >= start) left = end + 1440 - minutes;
+          else if (days.indexOf(yesterday) !== -1 && minutes < end) left = end - minutes;
+        } else if (days.indexOf(today) !== -1 && minutes >= start && minutes < end) left = end - minutes;
+        if (left !== null && (best === null || left > best)) best = left;
+      }
+    }
+    return best;
+  }
+
   /* Verified-only facts a person can compare side by side. */
   function facts(place) {
     var t = place.tags || {};
@@ -162,7 +189,7 @@
     ];
   }
 
-  var api = { INTENTS: INTENTS, score: score, facts: facts, dailySpanHours: dailySpanHours, openNow: openNow };
+  var api = { INTENTS: INTENTS, score: score, facts: facts, dailySpanHours: dailySpanHours, openNow: openNow, closesInMinutes: closesInMinutes };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.RoamRecommend = api;
 })(typeof window !== "undefined" ? window : globalThis);
