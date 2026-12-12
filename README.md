@@ -175,3 +175,8 @@ MIT — see [LICENSE](LICENSE).
 - **Private notes** – a note per place (500 characters), stored only in your browser; "Delete my data" in the footer clears it.
 - **Must-list filters** – Wi-Fi, outdoor seating, takeaway, wheelchair access. These match only what OpenStreetMap lists, so an untagged place is hidden, not assumed to lack the feature.
 - **Copy saved list** – plain-text list with directions links for sharing.
+
+## Offline pass (covered by `tests/offline.mjs`)
+
+- **Works offline** – a service worker (`sw.js`) caches the app shell and the pinned Leaflet files so Roam opens without a connection. It never caches or intercepts OpenStreetMap, Nominatim, Photon, map tiles or Google; those always go live.
+- **Last search** – your most recent successful search is kept in your browser; offline, Roam shows it under an explicit banner ("hours and details may be out of date"). New searches and map tiles still need a connection.
