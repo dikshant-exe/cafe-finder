@@ -258,7 +258,7 @@ try {
   assert.match(check, /overpass-api\.de[\s\S]*blocked or offline/);
   assert.equal(await dead.locator(".cafe-card").count(), 0, "no fabricated places when every service fails");
 
-  assert.deepEqual(errors, [], "no uncaught page errors");
+  assert.deepEqual(errors, [], "no uncaught page errors: " + JSON.stringify(errors));
   console.log("Feature tests passed: Roam Match, no-data honesty, compare, keyboard, recent searches, table requests, backup-service fallback.");
 } catch (e) { failed = true; console.error(e); }
 finally { await browser.close(); server.close(); }
