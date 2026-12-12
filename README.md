@@ -186,3 +186,7 @@ MIT — see [LICENSE](LICENSE).
 - **Closes in N min** – shown on a card only when the place is open now under a simple, fully-parsed `opening_hours` rule and closes within an hour. Anything Roam can't parse shows nothing instead of a guess.
 - **Share list link** – encodes up to 15 saved places (name and position only) in the URL fragment, which never reaches a server. The recipient sees the names and chooses "Save to my list"; nothing is saved automatically, and names are escaped.
 - **Structured data** – a schema.org `WebApplication` block for search engines (static, no tracking).
+
+## Supply-chain pass
+
+- Leaflet 1.9.4 (script and stylesheet) is loaded with Subresource Integrity hashes, so a tampered CDN file is refused by the browser. CI loads the real files, so a wrong hash would fail the browser tests. leaflet.markercluster is still loaded without a hash (not yet verified from here).
