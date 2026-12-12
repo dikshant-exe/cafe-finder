@@ -48,7 +48,7 @@ html = html
   .replace(/<script src="https:\/\/unpkg\.com\/leaflet\.markercluster@1\.5\.3\/dist\/leaflet\.markercluster\.js"[^>]*><\/script>/, '<script src="vendor/markercluster/leaflet.markercluster.js"></script>')
   .replace(/<link rel="preconnect" href="https:\/\/unpkg\.com">/, "")
   .replace(/ https:\/\/unpkg\.com/g, "");
-if (html === before || html.includes("unpkg.com")) { console.error("Could not fully rewrite index.html"); process.exit(1); }
+if (html === before || /unpkg[.]com/.test(html)) { console.error("Could not fully rewrite index.html"); process.exit(1); }
 writeFileSync(path.join(out, "index.html"), html);
 
 let sw = readFileSync(path.join(out, "sw.js"), "utf8");
