@@ -208,6 +208,23 @@ try {
   assert.equal(await page.locator(".cafe-card").count(), 1);
   await page.locator('[data-amen="wifi"]').click();
   assert.equal(await page.locator(".cafe-card").count(), 3);
+  // Insights: best-per-mood, honest coverage, GPX export (OSM-only data).
+  await page.locator("#insights:not([hidden])").waitFor();
+  assert.ok((await page.locator(".best-tile").count()) >= 5);
+  assert.match(await page.locator(".cov").innerText(), /Wi-Fi\s*1 of 3/);
+  assert.match(await page.locator("#insights .cov-note a").getAttribute("href"), /^https:\/\/www\.openstreetmap\.org\/#map=16\//);
+  await page.locator(".cafe-card", { hasText: "Laptop Lane" }).locator(".save-button").click();
+  const [dl] = await Promise.all([page.waitForEvent("download"), (async () => { if (!(await page.locator("#exportGpx").isVisible())) await page.locator(".more-menu summary").click(); await page.locator("#exportGpx").click(); })()]);
+  assert.equal(dl.suggestedFilename(), "roam-saved-places.gpx");
+  const gpx = await (await import("node:fs")).promises.readFile(await dl.path(), "utf8");
+  assert.match(gpx, /<gpx version="1.1"/);
+  assert.match(gpx, /<wpt lat="27\.\d{6}" lon="85\.\d{6}"><name>/);
+  await page.locator(".cafe-card", { hasText: "Laptop Lane" }).locator(".save-button").click();
+  // Choosing an area takes you down to the map section.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator("#placeInput").fill("Thamel");
+  await page.getByRole("button", { name: "Explore ↗" }).click();
+  await page.waitForFunction(() => document.getElementById("discover").getBoundingClientRect().top < 140, null, { timeout: 5000 });
   // "/" focuses search.
   await page.locator("body").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("/");

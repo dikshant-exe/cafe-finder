@@ -197,3 +197,10 @@ MIT — see [LICENSE](LICENSE).
 - New sections: How it works and Start somewhere (neighbourhood shortcuts). No statistics, testimonials or ratings were added.
 
 - Lighter caramel hero with a subtle paper grain. Pins on the hero map pick a mood; "What do you need right now?" tiles apply Wi-Fi, outdoor, takeaway and open-now filters (only on what OpenStreetMap lists, and only after you have searched an area); "Pick up where you left off" reloads your last saved results.
+
+## Map-page pass (covered by `tests/browser-features.mjs`)
+
+- **Choosing an area scrolls you down** to the map section automatically (instant when reduced motion is on).
+- **Best in this area, by mood** – the top match per mood from listed OpenStreetMap tags only; a mood with too little data says so instead of guessing.
+- **How complete is the map here?** – what share of the places list hours, website, phone, Wi-Fi, outdoor seating and takeaway, with a link to improve the area on OpenStreetMap.
+- **Export saved as GPX** (works with OsmAnd, Organic Maps and similar) and an **Open in your maps app** `geo:` link in each place sheet. These use no Google services.

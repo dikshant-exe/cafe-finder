@@ -243,3 +243,18 @@ input,select,textarea,button{max-width:100%}
 .need:hover{background:#f6e4c4;border-color:#c9622f}.need:focus-visible{outline:2px solid #7a3f22;outline-offset:2px}
 @media(max-width:1000px){.needs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.pin-btn span{font-size:11px;padding:4px 8px}.need{padding:14px}}
+
+/* ===== Area insights ===== */
+.discover{scroll-margin-top:72px}#discover{scroll-margin-top:72px}
+.insights{display:grid;grid-template-columns:1.2fr 1fr;gap:36px;margin-top:36px;padding-top:32px;border-top:1px solid #e6d3b8}.insights[hidden]{display:none}
+.insights h3{font-family:var(--serif);font-weight:400;font-size:24px;margin:0 0 16px;color:var(--ink)}
+.best-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.best-tile{display:flex;flex-direction:column;gap:3px;text-align:left;background:#fff7ea;border:1px solid #e6d3b8;border-radius:14px;padding:14px;font-family:inherit;cursor:pointer;transition:background .15s,border-color .15s}
+.best-tile.none{cursor:default;background:transparent;border-style:dashed}
+.best-tile:not(.none):hover{background:#f6e4c4;border-color:#c9622f}.best-tile:focus-visible{outline:2px solid #7a3f22;outline-offset:2px}
+.best-mood{font-size:12px;font-weight:700;color:#c9622f}.best-tile b{font-size:15px;color:var(--ink);overflow-wrap:anywhere}.best-tile small{font-size:12px;color:#8a7360}
+.cov{list-style:none;margin:0;padding:0;display:grid;gap:11px}.cov li{display:grid;grid-template-columns:110px 1fr auto;gap:12px;align-items:center;font-size:13.5px;color:var(--ink)}
+.cov-bar{height:8px;border-radius:99px;background:#efdfc6;overflow:hidden}.cov-bar i{display:block;height:100%;background:#c9622f;border-radius:99px}.cov b{font-size:12.5px;color:#6b5645;font-weight:600}
+.cov-note{margin:16px 0 0;font-size:13px;line-height:1.6;color:#8a7360}.cov-note a{color:#7a3f22;font-weight:600}
+@media(max-width:900px){.insights{grid-template-columns:1fr}.best-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.cov li{grid-template-columns:90px 1fr auto}}
