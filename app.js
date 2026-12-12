@@ -407,7 +407,15 @@ function selectCafe(id,openPopup){
   map.panTo([c.lat,c.lon]);
   markers.forEach((mk,i)=>{if(mk.setIcon&&pinIcon(false))mk.setIcon(pinIcon(cafes[i]&&cafes[i].id===id))});
   const m=markers[cafes.findIndex(x=>x.id===id)];
-  if(m&&openPopup){if(clusterLayer&&clusterLayer.zoomToShowLayer)clusterLayer.zoomToShowLayer(m,()=>m.openPopup());else m.openPopup()}
+  if(m&&openPopup){
+    /* No zoomToShowLayer(): its deferred callbacks throw if the layer is cleared mid-animation. */
+    if(clusterLayer&&clusterLayer.getVisibleParent){
+      map.setView([c.lat,c.lon],Math.max(map.getZoom(),17),{animate:false});
+      const parent=clusterLayer.getVisibleParent(m);
+      if(parent&&parent!==m&&parent.spiderfy)parent.spiderfy();
+    }
+    m.openPopup();
+  }
 }
 
 function toggleSaved(id){
