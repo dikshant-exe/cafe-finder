@@ -214,3 +214,7 @@ The published site serves Leaflet 1.9.4 and leaflet.markercluster 1.5.3 from its
 - **Weather** – after a search, current temperature and the chance of rain over the next three hours for the searched area, from Open-Meteo (free, no key; position rounded to about 1 km). Shown only if the forecast loads; otherwise nothing appears.
 - **Print saved list** – a clean printable list of your saved places with your private notes.
 - **Keyboard shortcuts** – press `?` (or use the footer link) for the list.
+
+## In-app walking route (covered by `tests/browser-features.mjs`)
+
+- **Show walking route on the map** in a place's panel: draws a walking route from your search centre (or your location, if you used it) to the café and states its length and a rough walking time. It uses the public FOSSGIS router on OpenStreetMap data, with no key and no Google. If the router is unreachable Roam says so instead of showing anything made up. The test uses a mocked response; live router behaviour is not verified by CI.

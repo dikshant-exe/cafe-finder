@@ -550,7 +550,7 @@ async function discover(lat,lon,label){
     status("That area could not be located precisely. Try a more specific place name.");
     return;
   }
-  goToMap();
+  goToMap();clearRoute();
   const id=++sequence;
   if(discoveryController)discoveryController.abort();
   discoveryController=new AbortController();
@@ -889,14 +889,40 @@ function sheetHtml(c){
   </dl>
   ${similarHtml(c)}
   <section class="sheet-notes"><h4>Your passport &amp; notes</h4><button type="button" class="btn ghost" id="sheetVisited" aria-pressed="${visitedPlaces.has(c.id)}">${visitedPlaces.has(c.id)?"✓ Been here"+(visitedPlaces.get(c.id).visitedOn?" · "+escapeHtml(visitedPlaces.get(c.id).visitedOn):""):"Stamp: I’ve been here"}</button><label class="note-label" for="sheetNote">Private note (stays in this browser)</label><textarea id="sheetNote" maxlength="500" rows="3" placeholder="Best seat, what to order, who you went with…">${escapeHtml(notes[c.id]||"")}</textarea></section>
+  <section class="sheet-route"><h4>Walking route</h4><button type="button" class="btn ghost" id="sheetRoute">Show walking route on the map</button><p id="routeResult" class="match-note" aria-live="polite"></p></section>
   <section class="sheet-google"><h4>Ratings &amp; reviews</h4><div id="googleSlot"><button type="button" class="btn ghost" id="sheetGoogle">Show Google rating &amp; reviews here</button><p class="match-note">Roam has no reviews of its own. This loads Google Maps inside the page, and Google will see your IP address once you press it. It may not find every café.</p></div></section>
   ${m?`<section class="sheet-match"><h4>Roam Match</h4>${m}</section>`:""}
   <div class="sheet-actions"><a class="btn" href="${gmapsDirections(c)}" target="_blank" rel="noopener noreferrer">Directions ↗</a><a class="btn ghost" href="${gmapsPlace(c)}" target="_blank" rel="noopener noreferrer">Reviews &amp; photos on Google Maps ↗</a><button type="button" class="btn ghost" id="sheetReserve">Request a table</button><button type="button" class="btn ghost" id="sheetSave">${saved.has(c.id)?"♥ Saved":"♡ Save"}</button><button type="button" class="btn ghost" id="sheetCompare">${compareIds.has(c.id)?"✓ Comparing":"+ Compare"}</button><button type="button" class="btn ghost" id="sheetShare">Share place</button></div>
   <details class="sheet-more"><summary>More ways to get there</summary><p><a href="geo:${c.lat},${c.lon}?q=${c.lat},${c.lon}(${encodeURIComponent(c.name)})">Open in your maps app (Organic Maps, OsmAnd…)</a> · <a href="${gmapsExactPin(c)}" target="_blank" rel="noopener noreferrer">Walking directions to the exact map pin ↗</a> · <a href="${osmDirections(c)}" target="_blank" rel="noopener noreferrer">OpenStreetMap directions ↗</a></p><p class="match-note">Google Maps links search by the café’s name near its mapped position. If the café is new or unlisted there, use the exact-pin link.</p></details>
   <p class="match-note">Listing data © OpenStreetMap contributors${osm?` · <a href="${osm}" target="_blank" rel="noopener noreferrer">View or fix this listing ↗</a>`:""}. Logo shown only if the café’s own website or Wikimedia provides one.</p>`;
 }
+/* ---- In-app walking route: FOSSGIS routing on OpenStreetMap data (no key, no Google) ---- */
+let routeLayer=null,routeInfo=null;
+function clearRoute(){if(routeLayer&&map){try{map.removeLayer(routeLayer)}catch{}}routeLayer=null;routeInfo=null}
+async function showRoute(c){
+  const out=$("routeResult"),btn=$("sheetRoute");if(!out||!btn)return;
+  if(!lastSearch||!Number.isFinite(lastSearch.lat)){out.textContent="Search an area or use your location first, so Roam knows where to start.";return}
+  btn.disabled=true;out.textContent="Finding a walking route…";
+  const from=lastSearch.label==="your current location"?"your location":(lastSearch.label||"the search centre");
+  try{
+    const url="https://routing.openstreetmap.de/routed-foot/route/v1/foot/"+lastSearch.lon+","+lastSearch.lat+";"+c.lon+","+c.lat+"?overview=full&geometries=geojson";
+    const res=await fetch(url,{signal:AbortSignal.timeout(9000)});
+    if(!res.ok)throw new Error("HTTP "+res.status);
+    const d=await res.json(),r=d&&d.routes&&d.routes[0];
+    if(!r||!r.geometry||!Number.isFinite(r.distance))throw new Error("no route");
+    clearRoute();
+    if(map&&typeof L!=="undefined"&&L.geoJSON){routeLayer=L.geoJSON(r.geometry,{style:{color:"#7a3f22",weight:5,opacity:.85}}).addTo(map);try{map.fitBounds(routeLayer.getBounds().pad(.2))}catch{}}
+    const km=r.distance/1000,min=Math.max(1,Math.round(km/4.8*60));
+    routeInfo={id:c.id,text:"Walking route from "+from+": "+(km<1?Math.round(r.distance)+" m":km.toFixed(1)+" km")+", about "+min+" min at a steady pace. Route by FOSSGIS from OpenStreetMap data; check for closed paths before you go."};
+    out.textContent=routeInfo.text;
+  }catch{
+    out.textContent="Couldn’t get a route right now. Use “More ways to get there” below instead.";
+  }finally{btn.disabled=false}
+}
+
 function openSheet(c){
   const el=$("placeSheet");if(!el)return;
+  if(routeInfo&&routeInfo.id!==c.id)clearRoute();
   sheetId=c.id;el.hidden=false;el.innerHTML=sheetHtml(c);el.scrollTop=0;
   $("sheetClose").addEventListener("click",closeSheet);
   $("sheetReserve").addEventListener("click",()=>openReserve(c.id));
@@ -905,6 +931,8 @@ function openSheet(c){
   $("sheetShare").addEventListener("click",()=>sharePlace(c));
   $("sheetVisited").addEventListener("click",()=>toggleVisited(c));
   $("sheetNote").addEventListener("input",e=>setNote(c.id,e.target.value));
+  $("sheetRoute").addEventListener("click",()=>showRoute(c));
+  if(routeInfo&&routeInfo.id===c.id)$("routeResult").textContent=routeInfo.text;
   $("sheetGoogle").addEventListener("click",()=>{const slot=$("googleSlot"),f=document.createElement("iframe");f.className="google-frame";f.title="Google Maps card for "+c.name;f.loading="lazy";f.referrerPolicy="strict-origin-when-cross-origin";f.setAttribute("sandbox","allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");f.src=gmapsEmbed(c);slot.innerHTML="";slot.appendChild(f);const n=document.createElement("p");n.className="match-note";n.innerHTML='Shown by Google. Blank or wrong? <a target="_blank" rel="noopener noreferrer" href="'+escapeHtml(gmapsPlace(c))+'">Open it on Google Maps ↗</a>';slot.appendChild(n)});
   document.querySelectorAll(".similar-chip").forEach(b=>b.addEventListener("click",()=>selectCafe(b.dataset.id,true)));
   loadLogo(c);loadPhoto(c);

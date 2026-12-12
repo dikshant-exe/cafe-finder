@@ -43,6 +43,7 @@ try {
   await page.route("https://t0.gstatic.com/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: fs.readFileSync("icons/icon-192.png") }));
   await page.route("https://www.google.com/maps*", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<p>google stub</p>" }));
   await page.route("https://api.open-meteo.com/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ current: { temperature_2m: 18.4 }, hourly: { precipitation_probability: [10, 70, 40] } }) }));
+  await page.route("https://routing.openstreetmap.de/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ routes: [{ distance: 1420, duration: 1000, geometry: { type: "LineString", coordinates: [[85.324, 27.717], [85.325, 27.718]] } }] }) }));
   await page.route("https://overpass.kumi.systems/**", (r) => r.abort());
   await page.route("https://overpass.private.coffee/**", (r) => r.abort());
   await page.route("https://photon.komoot.io/**", (r) => r.abort());
@@ -155,6 +156,10 @@ try {
   await page.locator("#sheetGoogle").click();
   assert.match(await page.locator("iframe.google-frame").getAttribute("src"), /^https:\/\/www\.google\.com\/maps\?q=Laptop%20Lane.*output=embed$/);
   assert.equal(await page.locator("iframe.google-frame").getAttribute("sandbox") !== null, true);
+  // In-app walking route (mocked FOSSGIS response): distance shown, honest wording.
+  await page.locator("#sheetRoute").click();
+  await page.locator("#routeResult").getByText(/1\.4 km, about 18 min/).waitFor();
+  assert.match(await page.locator("#routeResult").innerText(), /Route by FOSSGIS from OpenStreetMap data/);
   // Stats strip counts only listed data.
   assert.match(await page.locator("#statsStrip").innerText(), /3 mapped/);
   assert.match(await page.locator("#statsStrip").innerText(), /1 list Wi-Fi/);

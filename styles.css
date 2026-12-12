@@ -266,3 +266,5 @@ kbd{font:600 12px/1 'IBM Plex Mono',ui-monospace,monospace;background:#f6e4c4;bo
 .link-button{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline}
 #printArea{display:none}
 @media print{body.printing>*:not(#printArea){display:none!important}body.printing #printArea{display:block;font-family:Georgia,serif;color:#000;padding:24px}body.printing #printArea li{margin:0 0 14px}}
+
+.sheet-route .btn{margin:2px 0 8px}
