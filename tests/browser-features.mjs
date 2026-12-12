@@ -42,6 +42,7 @@ try {
   await page.route(/wikidata\.org|wikimedia\.org|laptop\.example/, (r) => r.abort());
   await page.route("https://t0.gstatic.com/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: fs.readFileSync("icons/icon-192.png") }));
   await page.route("https://www.google.com/maps*", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<p>google stub</p>" }));
+  await page.route("https://api.open-meteo.com/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ current: { temperature_2m: 18.4 }, hourly: { precipitation_probability: [10, 70, 40] } }) }));
   await page.route("https://overpass.kumi.systems/**", (r) => r.abort());
   await page.route("https://overpass.private.coffee/**", (r) => r.abort());
   await page.route("https://photon.komoot.io/**", (r) => r.abort());
@@ -219,6 +220,17 @@ try {
   const gpx = await (await import("node:fs")).promises.readFile(await dl.path(), "utf8");
   assert.match(gpx, /<gpx version="1.1"/);
   assert.match(gpx, /<wpt lat="27\.\d{6}" lon="85\.\d{6}"><name>/);
+  // Print list is built from saved places only.
+  await page.locator("#printSaved").isVisible() || await page.locator(".more-menu summary").click();
+  await page.locator("#printSaved").click();
+  assert.match(await page.locator("#printArea").innerText(), /My Roam list[\s\S]*Laptop Lane/);
+  // Weather chip (mocked Open-Meteo), shortcuts dialog.
+  assert.match(await page.locator("#statsStrip").innerText(), /18°C now, 70% chance of rain.*covered seating/);
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("?");
+  assert.equal(await page.locator("#shortcutsDialog").evaluate((d) => d.open), true);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#shortcutsDialog").evaluate((d) => d.open), false);
   await page.locator(".cafe-card", { hasText: "Laptop Lane" }).locator(".save-button").click();
   // Choosing an area takes you down to the map section.
   await page.evaluate(() => window.scrollTo(0, 0));

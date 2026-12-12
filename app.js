@@ -421,13 +421,32 @@ function cardHtml(c){
   return `<article class="cafe-card ${activeCafeId===c.id?"active":""}" data-id="${escapeHtml(c.id)}" tabindex="0" role="button" aria-label="Show ${escapeHtml(c.name)} on map">${avatarHtml(c)}<div class="cafe-info"><h3 class="cafe-name">${escapeHtml(c.name)}</h3>${visitedPlaces.has(c.id)?`<span class="stamp" title="In your passport">✓ Been here</span>`:""}<p class="cafe-address">${escapeHtml(c.address)}</p><div class="cafe-tags"><span class="cafe-tag">${escapeHtml(c.kind)}</span>${c.cuisine?`<span class="cafe-tag">${escapeHtml(c.cuisine.replace(/;/g,", "))}</span>`:""}${openBadge(c)}</div>${matchHtml(c)}<div class="cafe-actions"><a href="${gmapsPlace(c)}" target="_blank" rel="noopener noreferrer">Reviews & details ↗</a><a href="${gmapsDirections(c)}" target="_blank" rel="noopener noreferrer">Directions ↗</a>${c.website?`<a href="${escapeHtml(c.website)}" target="_blank" rel="noopener noreferrer">Website ↗</a>`:""}<button type="button" class="reserve-toggle">Request a table</button><button type="button" class="compare-toggle" aria-pressed="${compareIds.has(c.id)}">${compareIds.has(c.id)?"✓ Comparing":"+ Compare"}</button></div></div><div><button class="save-button ${isSaved?"saved":""}" type="button" aria-label="${isSaved?"Remove saved place":"Save place"}" title="Save place">${isSaved?"♥":"♡"}</button><div class="cafe-distance">${distanceLabel(c.distance)}</div></div></article>`;
 }
 
+/* ---- Weather for the searched area: Open-Meteo (free, no key). Coordinates are rounded to ~1 km. Failure just hides it. ---- */
+let weather=null,weatherSeq=0;
+async function loadWeather(lat,lon){
+  const id=++weatherSeq;weather=null;
+  try{
+    const url="https://api.open-meteo.com/v1/forecast?latitude="+lat.toFixed(2)+"&longitude="+lon.toFixed(2)+"&current=temperature_2m&hourly=precipitation_probability&forecast_hours=3&timezone=auto";
+    const res=await fetch(url,{signal:AbortSignal.timeout(6000)});
+    if(!res.ok)return;const d=await res.json();
+    if(id!==weatherSeq)return;
+    const t=d&&d.current&&d.current.temperature_2m,p=d&&d.hourly&&Array.isArray(d.hourly.precipitation_probability)?Math.max(...d.hourly.precipitation_probability.filter(Number.isFinite)):NaN;
+    if(Number.isFinite(t)){weather={t:Math.round(t),rain:Number.isFinite(p)?p:null};renderStats()}
+  }catch{}
+}
+function weatherHtml(){
+  if(!weather)return"";
+  const rainy=weather.rain!==null&&weather.rain>=50;
+  return `<span class="stat weather-stat" title="Forecast from Open-Meteo"><b>${weather.t}°C</b> now${weather.rain!==null?`, ${weather.rain}% chance of rain in the next 3 h`:""}${rainy?` · covered seating may suit better`:""}</span>`;
+}
+
 function renderStats(){
   const el=$("statsStrip");if(!el)return;
   if(!cafes.length){el.hidden=true;el.innerHTML="";return}
   const n=f=>cafes.filter(f).length,t=c=>c.tags||{};
   const items=[[n(c=>Rec&&Rec.openNow(c.opening)===true),"open now"],[n(c=>["wlan","yes","free"].includes(t(c).internet_access)),"list Wi-Fi"],[n(c=>t(c).outdoor_seating==="yes"),"outdoor seating"],[n(c=>c.website),"have a website"]];
   el.hidden=false;
-  el.innerHTML=`<span class="stat"><b>${cafes.length}</b> mapped</span>`+items.map(([v,l])=>`<span class="stat"><b>${v}</b> ${l}</span>`).join("")+`<span class="stat passport-stat"><b>${visitedPlaces.size}</b> in your passport</span><span class="stat-note">Counts only what OpenStreetMap lists.</span>`;
+  el.innerHTML=`<span class="stat"><b>${cafes.length}</b> mapped</span>`+items.map(([v,l])=>`<span class="stat"><b>${v}</b> ${l}</span>`).join("")+weatherHtml()+`<span class="stat passport-stat"><b>${visitedPlaces.size}</b> in your passport</span><span class="stat-note">Counts only what OpenStreetMap lists.</span>`;
 }
 function pickHtml(list){
   if(!activeIntent||!Rec)return"";
@@ -571,6 +590,7 @@ async function discover(lat,lon,label){
     if(id!==sequence)return;
     cafes=core.map(c=>({...c,distance:distanceKm([lat,lon],[c.lat,c.lon])}));
     rememberLast(label);
+    loadWeather(lat,lon);
     hasSearched=true;
     activeCafeId=null;
     renderMarkers(true);
@@ -1094,6 +1114,17 @@ function exportGpx(){
 }
 $("exportGpx").addEventListener("click",exportGpx);
 
+/* ---- Print saved list ---- */
+function printSaved(){
+  if(!savedPlaces.size){toast("Nothing saved yet. Tap ♡ on a place first.","error");return}
+  let el=$("printArea");if(!el){el=document.createElement("div");el.id="printArea";document.body.appendChild(el)}
+  el.innerHTML="<h1>My Roam list</h1><ol>"+[...savedPlaces.values()].map(p=>"<li><b>"+escapeHtml(p.name)+"</b>"+(p.address&&p.address!=="Address not listed"?"<br>"+escapeHtml(p.address):"")+(notes[p.id]?"<br><i>"+escapeHtml(notes[p.id])+"</i>":"")+"<br><small>"+escapeHtml(p.lat.toFixed(5)+", "+p.lon.toFixed(5))+"</small></li>").join("")+"</ol><p>Made with Roam. Map data © OpenStreetMap contributors.</p>";
+  document.body.classList.add("printing");
+  window.print();
+}
+window.addEventListener("afterprint",()=>document.body.classList.remove("printing"));
+$("printSaved").addEventListener("click",printSaved);
+
 /* ---- Search this area (after the user drags the map) ---- */
 function bindMapExtras(){
   if(!map||map.__roamExtras)return;map.__roamExtras=true;
@@ -1142,7 +1173,12 @@ document.querySelectorAll("[data-mood]").forEach(b=>b.addEventListener("click",(
   toast("Mood set: "+Rec.INTENTS[b.dataset.mood].label+". Now pick an area and press Explore.");
   $("placeInput").focus();
 }));
+const SC=$("shortcutsDialog");
+function openShortcuts(){if(SC&&!SC.open)SC.showModal()}
+if($("shortcutsClose"))$("shortcutsClose").addEventListener("click",()=>SC.close());
+if($("shortcutsLink"))$("shortcutsLink").addEventListener("click",openShortcuts);
 document.addEventListener("keydown",e=>{
+  if(e.key==="?"&&!e.ctrlKey&&!e.metaKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){e.preventDefault();openShortcuts();return}
   if(e.key==="/"&&!e.ctrlKey&&!e.metaKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){e.preventDefault();$("placeInput").focus()}
 });
 
