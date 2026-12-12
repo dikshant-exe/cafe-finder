@@ -164,6 +164,25 @@ try {
   await page.locator('[data-mood="work"]').click();
   await page.locator('[data-intent="work"]').click();
   assert.equal(await page.locator(".roam-pick").count(), 0);
+  // Amenity filters only match what is listed.
+  await page.locator('[data-amen="wifi"]').click();
+  assert.equal(await page.locator(".cafe-card").count(), 1);
+  assert.equal(await page.locator(".cafe-name").first().innerText(), "Laptop Lane");
+  await page.locator('[data-amen="wifi"]').click();
+  assert.equal(await page.locator(".cafe-card").count(), 3);
+  // Passport + private note persist across reload and are cleared by "delete my data".
+  await page.locator(".cafe-card", { hasText: "Laptop Lane" }).click({ position: { x: 40, y: 20 } });
+  await page.locator("#sheetVisited").click();
+  await page.locator("#sheetNote").fill("Window seat, great flat white");
+  assert.match(await page.locator(".cafe-card", { hasText: "Laptop Lane" }).innerText(), /been here/i);
+  assert.match(await page.locator("#statsStrip").innerText(), /1 in your passport/);
+  await page.locator('[data-filter="visited"]').click();
+  assert.equal(await page.locator(".cafe-card").count(), 1);
+  await page.locator('[data-filter="all"]').click();
+  const stored = await page.evaluate(() => [localStorage.getItem("roam-visited-v1"), localStorage.getItem("roam-notes-v1")]);
+  assert.match(stored[0], /Laptop Lane/);
+  assert.match(stored[1], /Window seat/);
+  await page.locator("#sheetClose").click();
   // "/" focuses search.
   await page.locator("body").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("/");

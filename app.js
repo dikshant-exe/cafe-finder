@@ -56,6 +56,26 @@ const savedPlaces=new Map();
 try{const raw=JSON.parse(localStorage.getItem(SAVED_KEY)||"[]");if(Array.isArray(raw))raw.forEach(p=>{if(p&&typeof p.id==="string"&&typeof p.name==="string"&&Number.isFinite(p.lat)&&Number.isFinite(p.lon))savedPlaces.set(p.id,p)})}catch{}
 const saved=loadSaved();
 savedPlaces.forEach((_,id)=>saved.add(id));
+/* ---- Passport (places you have been) and private notes: stored only in this browser ---- */
+const VISITED_KEY="roam-visited-v1",NOTES_KEY="roam-notes-v1";
+const visitedPlaces=new Map();let notes={};
+try{const r=JSON.parse(localStorage.getItem(VISITED_KEY)||"[]");if(Array.isArray(r))r.forEach(p=>{if(p&&typeof p.id==="string"&&typeof p.name==="string"&&Number.isFinite(p.lat)&&Number.isFinite(p.lon))visitedPlaces.set(p.id,p)})}catch{}
+try{const r=JSON.parse(localStorage.getItem(NOTES_KEY)||"{}");if(r&&typeof r==="object"&&!Array.isArray(r))Object.keys(r).forEach(k=>{if(typeof r[k]==="string")notes[k]=r[k].slice(0,500)})}catch{}
+const amenFilters=new Set();
+function persist(key,val){try{localStorage.setItem(key,JSON.stringify(val));return true}catch{status("Could not save: browser storage is blocked.");return false}}
+function toggleVisited(c){
+  if(visitedPlaces.has(c.id)){visitedPlaces.delete(c.id);toast("Removed from your passport.")}
+  else{visitedPlaces.set(c.id,{...snapshotOf(c),visitedOn:new Date().toISOString().slice(0,10)});toast("Stamped! "+visitedPlaces.size+" place"+(visitedPlaces.size===1?"":"s")+" in your passport.","success")}
+  persist(VISITED_KEY,[...visitedPlaces.values()]);renderList();refreshSheet();
+}
+function setNote(id,text){const t=text.slice(0,500);if(t.trim())notes[id]=t;else delete notes[id];persist(NOTES_KEY,notes)}
+function copySavedList(){
+  const items=[...savedPlaces.values()];
+  if(!items.length){toast("Nothing saved yet. Tap ♡ on a place first.","error");return}
+  const text="My Roam list\n"+items.map((p,i)=>(i+1)+". "+p.name+(p.address&&p.address!=="Address not listed"?" — "+p.address:"")+"\n   "+gmapsDirections(p)).join("\n")+"\n\nFound with Roam · map data © OpenStreetMap contributors";
+  (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(text):Promise.reject()).then(()=>toast("Copied your saved list."),()=>{window.prompt("Copy your list:",text)});
+}
+const AMEN={wifi:["Wi-Fi",t=>["wlan","yes","free"].includes(t.internet_access)],outdoor:["Outdoor seating",t=>t.outdoor_seating==="yes"],takeaway:["Takeaway",t=>t.takeaway==="yes"],wheelchair:["Wheelchair access",t=>t.wheelchair==="yes"]};
 function findPlace(id){return cafes.find(x=>x.id===id)||savedPlaces.get(id)||null}
 function snapshotOf(c){const{distance,...rest}=c;return rest}
 
@@ -284,10 +304,16 @@ function filteredCafes(){
     list=list.filter(c=>saved.has(c.id));
     savedPlaces.forEach((p,id)=>{if(!live.has(id))list.push({...p,distance:lastSearch?distanceKm([lastSearch.lat,lastSearch.lon],[p.lat,p.lon]):NaN})});
   }
+  else if(activeFilter==="visited"){
+    const live=new Set(cafes.map(c=>c.id));
+    list=list.filter(c=>visitedPlaces.has(c.id));
+    visitedPlaces.forEach((p,id)=>{if(!live.has(id))list.push({...p,distance:lastSearch?distanceKm([lastSearch.lat,lastSearch.lon],[p.lat,p.lon]):NaN})});
+  }
   else if(activeFilter==="cafe")list=list.filter(c=>c.amenity==="cafe");
   else if(activeFilter==="coffee")list=list.filter(c=>c.amenity==="coffee_shop");
   else if(activeFilter==="restaurant")list=list.filter(c=>c.amenity==="restaurant");
   else if(activeFilter==="open")list=list.filter(c=>Rec&&Rec.openNow(c.tags&&c.tags.opening_hours)===true);
+  if(amenFilters.size)list=list.filter(c=>[...amenFilters].every(k=>AMEN[k][1](c.tags||{})));
   const mode=$("sortSelect").value,dist=x=>Number.isFinite(x.distance)?x.distance:1e9;
   if(mode==="match"&&activeIntent)return list.sort((a,b)=>matchOf(b).percent-matchOf(a).percent||dist(a)-dist(b));
   return list.sort((a,b)=>mode==="name"?a.name.localeCompare(b.name):dist(a)-dist(b))
@@ -368,7 +394,7 @@ function openBadge(c){
 function cardHtml(c){
   const isSaved=saved.has(c.id);
   const icon=c.amenity==="restaurant"?"🍽":c.amenity==="coffee_shop"?"☕":"♨";
-  return `<article class="cafe-card ${activeCafeId===c.id?"active":""}" data-id="${escapeHtml(c.id)}" tabindex="0" role="button" aria-label="Show ${escapeHtml(c.name)} on map">${avatarHtml(c)}<div class="cafe-info"><h3 class="cafe-name">${escapeHtml(c.name)}</h3><p class="cafe-address">${escapeHtml(c.address)}</p><div class="cafe-tags"><span class="cafe-tag">${escapeHtml(c.kind)}</span>${c.cuisine?`<span class="cafe-tag">${escapeHtml(c.cuisine.replace(/;/g,", "))}</span>`:""}${openBadge(c)}</div>${matchHtml(c)}<div class="cafe-actions"><a href="${gmapsPlace(c)}" target="_blank" rel="noopener noreferrer">Reviews & details ↗</a><a href="${gmapsDirections(c)}" target="_blank" rel="noopener noreferrer">Directions ↗</a>${c.website?`<a href="${escapeHtml(c.website)}" target="_blank" rel="noopener noreferrer">Website ↗</a>`:""}<button type="button" class="reserve-toggle">Request a table</button><button type="button" class="compare-toggle" aria-pressed="${compareIds.has(c.id)}">${compareIds.has(c.id)?"✓ Comparing":"+ Compare"}</button></div></div><div><button class="save-button ${isSaved?"saved":""}" type="button" aria-label="${isSaved?"Remove saved place":"Save place"}" title="Save place">${isSaved?"♥":"♡"}</button><div class="cafe-distance">${distanceLabel(c.distance)}</div></div></article>`;
+  return `<article class="cafe-card ${activeCafeId===c.id?"active":""}" data-id="${escapeHtml(c.id)}" tabindex="0" role="button" aria-label="Show ${escapeHtml(c.name)} on map">${avatarHtml(c)}<div class="cafe-info"><h3 class="cafe-name">${escapeHtml(c.name)}</h3>${visitedPlaces.has(c.id)?`<span class="stamp" title="In your passport">✓ Been here</span>`:""}<p class="cafe-address">${escapeHtml(c.address)}</p><div class="cafe-tags"><span class="cafe-tag">${escapeHtml(c.kind)}</span>${c.cuisine?`<span class="cafe-tag">${escapeHtml(c.cuisine.replace(/;/g,", "))}</span>`:""}${openBadge(c)}</div>${matchHtml(c)}<div class="cafe-actions"><a href="${gmapsPlace(c)}" target="_blank" rel="noopener noreferrer">Reviews & details ↗</a><a href="${gmapsDirections(c)}" target="_blank" rel="noopener noreferrer">Directions ↗</a>${c.website?`<a href="${escapeHtml(c.website)}" target="_blank" rel="noopener noreferrer">Website ↗</a>`:""}<button type="button" class="reserve-toggle">Request a table</button><button type="button" class="compare-toggle" aria-pressed="${compareIds.has(c.id)}">${compareIds.has(c.id)?"✓ Comparing":"+ Compare"}</button></div></div><div><button class="save-button ${isSaved?"saved":""}" type="button" aria-label="${isSaved?"Remove saved place":"Save place"}" title="Save place">${isSaved?"♥":"♡"}</button><div class="cafe-distance">${distanceLabel(c.distance)}</div></div></article>`;
 }
 
 function renderStats(){
@@ -377,7 +403,7 @@ function renderStats(){
   const n=f=>cafes.filter(f).length,t=c=>c.tags||{};
   const items=[[n(c=>Rec&&Rec.openNow(c.opening)===true),"open now"],[n(c=>["wlan","yes","free"].includes(t(c).internet_access)),"list Wi-Fi"],[n(c=>t(c).outdoor_seating==="yes"),"outdoor seating"],[n(c=>c.website),"have a website"]];
   el.hidden=false;
-  el.innerHTML=`<span class="stat"><b>${cafes.length}</b> mapped</span>`+items.map(([v,l])=>`<span class="stat"><b>${v}</b> ${l}</span>`).join("")+`<span class="stat-note">Counts only what OpenStreetMap lists.</span>`;
+  el.innerHTML=`<span class="stat"><b>${cafes.length}</b> mapped</span>`+items.map(([v,l])=>`<span class="stat"><b>${v}</b> ${l}</span>`).join("")+`<span class="stat passport-stat"><b>${visitedPlaces.size}</b> in your passport</span><span class="stat-note">Counts only what OpenStreetMap lists.</span>`;
 }
 function pickHtml(list){
   if(!activeIntent||!Rec)return"";
@@ -812,6 +838,7 @@ function sheetHtml(c){
     ${row("Online",links)}
   </dl>
   ${similarHtml(c)}
+  <section class="sheet-notes"><h4>Your passport &amp; notes</h4><button type="button" class="btn ghost" id="sheetVisited" aria-pressed="${visitedPlaces.has(c.id)}">${visitedPlaces.has(c.id)?"✓ Been here"+(visitedPlaces.get(c.id).visitedOn?" · "+escapeHtml(visitedPlaces.get(c.id).visitedOn):""):"Stamp: I’ve been here"}</button><label class="note-label" for="sheetNote">Private note (stays in this browser)</label><textarea id="sheetNote" maxlength="500" rows="3" placeholder="Best seat, what to order, who you went with…">${escapeHtml(notes[c.id]||"")}</textarea></section>
   <section class="sheet-google"><h4>Ratings &amp; reviews</h4><div id="googleSlot"><button type="button" class="btn ghost" id="sheetGoogle">Show Google rating &amp; reviews here</button><p class="match-note">Roam has no reviews of its own. This loads Google Maps inside the page, and Google will see your IP address once you press it. It may not find every café.</p></div></section>
   ${m?`<section class="sheet-match"><h4>Roam Match</h4>${m}</section>`:""}
   <div class="sheet-actions"><a class="btn" href="${gmapsDirections(c)}" target="_blank" rel="noopener noreferrer">Directions ↗</a><a class="btn ghost" href="${gmapsPlace(c)}" target="_blank" rel="noopener noreferrer">Reviews &amp; photos on Google Maps ↗</a><button type="button" class="btn ghost" id="sheetReserve">Request a table</button><button type="button" class="btn ghost" id="sheetSave">${saved.has(c.id)?"♥ Saved":"♡ Save"}</button><button type="button" class="btn ghost" id="sheetCompare">${compareIds.has(c.id)?"✓ Comparing":"+ Compare"}</button><button type="button" class="btn ghost" id="sheetShare">Share place</button></div>
@@ -826,6 +853,8 @@ function openSheet(c){
   $("sheetSave").addEventListener("click",()=>toggleSaved(c.id));
   $("sheetCompare").addEventListener("click",()=>toggleCompare(c.id));
   $("sheetShare").addEventListener("click",()=>sharePlace(c));
+  $("sheetVisited").addEventListener("click",()=>toggleVisited(c));
+  $("sheetNote").addEventListener("input",e=>setNote(c.id,e.target.value));
   $("sheetGoogle").addEventListener("click",()=>{const slot=$("googleSlot"),f=document.createElement("iframe");f.className="google-frame";f.title="Google Maps card for "+c.name;f.loading="lazy";f.referrerPolicy="strict-origin-when-cross-origin";f.setAttribute("sandbox","allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");f.src=gmapsEmbed(c);slot.innerHTML="";slot.appendChild(f);const n=document.createElement("p");n.className="match-note";n.innerHTML='Shown by Google. Blank or wrong? <a target="_blank" rel="noopener noreferrer" href="'+escapeHtml(gmapsPlace(c))+'">Open it on Google Maps ↗</a>';slot.appendChild(n)});
   document.querySelectorAll(".similar-chip").forEach(b=>b.addEventListener("click",()=>selectCafe(b.dataset.id,true)));
   loadLogo(c);loadPhoto(c);
@@ -1009,6 +1038,12 @@ function planCrawl(){
   window.open(url,"_blank","noopener,noreferrer");
 }
 $("crawlButton").addEventListener("click",planCrawl);
+$("copySaved").addEventListener("click",copySavedList);
+document.querySelectorAll("[data-amen]").forEach(b=>b.addEventListener("click",()=>{
+  const k=b.dataset.amen;if(amenFilters.has(k))amenFilters.delete(k);else amenFilters.add(k);
+  b.setAttribute("aria-pressed",String(amenFilters.has(k)));b.classList.toggle("active",amenFilters.has(k));renderList();
+  if(amenFilters.size&&cafes.length&&!filteredCafes().length)status("No place here lists "+[...amenFilters].map(x=>AMEN[x][0]).join(" + ")+". Many places simply aren’t tagged yet, so this only matches what OpenStreetMap lists.");
+}));
 
 /* ---- Small delights ---- */
 (function greeting(){

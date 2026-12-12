@@ -168,3 +168,10 @@ MIT — see [LICENSE](LICENSE).
 - **Reviews link fixed** – opens a Google Maps *search* for the café's name near its coordinates. Roam has no reviews or ratings of its own and never invents any.
 - **Google card in the sheet** – "Show Google rating & reviews here" embeds Google Maps only after you press it (sandboxed iframe, privacy note, fallback link). The embed is third-party and could not be tested live from CI; it may be blank for some places.
 - **Stats strip**, **Roam's pick** (only when a mood is chosen, only from listed data, says so when there isn't enough), **similar places nearby**, **mood tiles**, **time-aware greeting**, **`/` to search**, **Search this area** after dragging the map, and **Plan a coffee crawl** from saved places (nearest-first, max 8 stops, straight-line distance estimate).
+
+## Passport pass (covered by `tests/browser-features.mjs`)
+
+- **Passport** – stamp a place "I've been here" (date stored), see a "Been here" mark on its card, filter by it, and see the count in the stats strip. Stored only in your browser.
+- **Private notes** – a note per place (500 characters), stored only in your browser; "Delete my data" in the footer clears it.
+- **Must-list filters** – Wi-Fi, outdoor seating, takeaway, wheelchair access. These match only what OpenStreetMap lists, so an untagged place is hidden, not assumed to lack the feature.
+- **Copy saved list** – plain-text list with directions links for sharing.
