@@ -1140,3 +1140,5 @@ renderHistory();
 initMap();
 if(location.hash.length>1)applyHash();
 else if(navigator.onLine===false){offlineBanner(true,"You’re offline.");loadLastSearch()}
+
+$("anywhereButton").addEventListener("click",()=>{window.scrollTo({top:0});$("placeInput").focus()});

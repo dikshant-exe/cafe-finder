@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://overpass-api.de" crossorigin><link rel="preconnect" href="https://overpass.kumi.systems" crossorigin>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&family=Playfair+Display:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Instrument+Sans:wght@400..700&family=IBM+Plex+Mono:wght@400;500&display=swap">
   <link rel="icon" type="image/svg+xml" href="logo.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -37,34 +37,51 @@
   </header>
   <main id="main">
     <section class="hero">
-      <div class="hero-content">
-        <p class="eyebrow" id="heroEyebrow">FIND YOUR NEW FAVOURITE</p>
-        <h1>Good coffee is<br><em>closer than you think.</em></h1>
-        <p class="hero-copy">Discover independent cafés, hidden corners and familiar favourites around any neighbourhood.</p>
-        <form class="search-form" id="searchForm">
-          <span class="search-glyph">⌕</span>
-          <input id="placeInput" type="search" maxlength="120" placeholder="Try Kathmandu, Thamel, or a landmark…" autocomplete="off" aria-label="Search a city or neighbourhood">
-          <button type="submit">Explore <span>↗</span></button>
-        </form>
-        <p class="status-line" id="statusMessage" role="status">Search an area to get started, or allow location access.</p>
-        <div class="quick-search"><span>POPULAR:</span><button type="button" data-place="Thamel, Kathmandu">Thamel</button><button type="button" data-place="Jhamsikhel, Lalitpur">Jhamsikhel</button><button type="button" data-place="Patan Durbar Square, Lalitpur">Patan</button></div>
-        <div class="mood-row" role="group" aria-label="Pick a mood"><span class="mood-label">WHAT’S THE MOOD?</span><button type="button" class="mood" data-mood="work" aria-pressed="false"><b>Study &amp; work</b><small>Wi-Fi, long hours</small></button><button type="button" class="mood" data-mood="quiet" aria-pressed="false"><b>Quiet</b><small>Calm, independent</small></button><button type="button" class="mood" data-mood="social" aria-pressed="false"><b>With friends</b><small>Seats &amp; food</small></button><button type="button" class="mood" data-mood="outdoor" aria-pressed="false"><b>Fresh air</b><small>Outdoor seating</small></button><button type="button" class="mood" data-mood="explore" aria-pressed="false"><b>Hidden gems</b><small>Independent finds</small></button></div>
-        <div class="quick-search" id="recentSearches" hidden></div>
-      </div>
-      <div class="hero-visual" aria-hidden="true">
-        <div class="visual-orbit orbit-a"></div><div class="visual-orbit orbit-b"></div>
-        <div class="visual-stamp">SLOW<br>DOWN<br><span>☕</span></div>
-        <div class="visual-card"><div class="visual-photo"><div class="photo-sun"></div><div class="photo-window"></div><div class="photo-cup">☕</div></div><div class="visual-caption"><span>THE PERFECT PAUSE</span><b>Find your corner.</b></div></div>
-        <span class="visual-star star-a">✳</span><span class="visual-star star-b">✦</span>
+      <div class="hero-inner">
+        <div class="hero-content">
+          <h1>Find a café that fits the next hour.</h1>
+          <p class="hero-copy">Search any neighbourhood. Roam reads what mappers have recorded about each place (Wi-Fi, seating, opening hours) and says plainly what nobody has written down.</p>
+          <form class="search-form" id="searchForm">
+            <span class="search-glyph">⌕</span>
+            <input id="placeInput" type="search" maxlength="120" placeholder="Try Kathmandu, Thamel, or a landmark…" autocomplete="off" aria-label="Search a city or neighbourhood">
+            <button type="submit">Explore <span>↗</span></button>
+          </form>
+          <p class="status-line" id="statusMessage" role="status">Search an area to get started, or allow location access.</p>
+          <div class="quick-search"><span>Popular</span><button type="button" data-place="Thamel, Kathmandu">Thamel</button><button type="button" data-place="Jhamsikhel, Lalitpur">Jhamsikhel</button><button type="button" data-place="Patan Durbar Square, Lalitpur">Patan</button></div>
+          <div class="mood-row" role="group" aria-label="Pick a mood"><span class="mood-label">Or start from a mood</span><button type="button" class="mood" data-mood="work" aria-pressed="false"><b>Study &amp; work</b><small>Wi-Fi, long hours</small></button><button type="button" class="mood" data-mood="quiet" aria-pressed="false"><b>Quiet</b><small>Calm, independent</small></button><button type="button" class="mood" data-mood="social" aria-pressed="false"><b>With friends</b><small>Seats &amp; food</small></button><button type="button" class="mood" data-mood="outdoor" aria-pressed="false"><b>Fresh air</b><small>Outdoor seating</small></button><button type="button" class="mood" data-mood="explore" aria-pressed="false"><b>Hidden gems</b><small>Independent finds</small></button></div>
+          <div class="quick-search" id="recentSearches" hidden></div>
+        </div>
+        <figure class="hero-map">
+          <svg class="map-art" viewBox="0 0 520 560" role="img" aria-label="Simple illustration of a street map with café pins" focusable="false">
+            <rect width="520" height="560" fill="#e9c98f"/>
+            <path d="M-20 90 C110 60 170 190 300 160 S470 90 560 170 L560 -10 L-20 -10Z" fill="#d9b574"/>
+            <path d="M330 560 C350 450 440 410 560 420 L560 560Z" fill="#d9b574"/>
+            <path d="M-30 370 C90 330 150 410 250 385 S410 290 560 330" fill="none" stroke="#c98a5a" stroke-width="30" stroke-linecap="round" opacity=".55"/>
+            <g fill="none" stroke="#f6ebdd" stroke-linecap="round" opacity=".9">
+              <path d="M40 -10 L85 570" stroke-width="10"/><path d="M-10 220 L560 265" stroke-width="12"/>
+              <path d="M215 -10 L250 570" stroke-width="8"/><path d="M-10 480 L560 462" stroke-width="8"/>
+              <path d="M400 -10 L365 570" stroke-width="9"/><path d="M120 105 L520 35" stroke-width="5"/>
+              <path d="M130 290 L310 530" stroke-width="5"/><path d="M450 110 L495 270" stroke-width="5"/>
+            </g>
+            <g class="pins">
+              <g transform="translate(115 170)"><g class="pin p1"><path d="M0 0c-12-16-16-23-16-30a16 16 0 0 1 32 0c0 7-4 14-16 30z" fill="#b3492f"/><circle cy="-30" r="6" fill="#f6ebdd"/></g></g><g transform="translate(325 130)"><g class="pin p2"><path d="M0 0c-12-16-16-23-16-30a16 16 0 0 1 32 0c0 7-4 14-16 30z" fill="#b3492f"/><circle cy="-30" r="6" fill="#f6ebdd"/></g></g><g transform="translate(445 295)"><g class="pin p3"><path d="M0 0c-12-16-16-23-16-30a16 16 0 0 1 32 0c0 7-4 14-16 30z" fill="#b3492f"/><circle cy="-30" r="6" fill="#f6ebdd"/></g></g><g transform="translate(175 325)"><g class="pin p4"><path d="M0 0c-12-16-16-23-16-30a16 16 0 0 1 32 0c0 7-4 14-16 30z" fill="#b3492f"/><circle cy="-30" r="6" fill="#f6ebdd"/></g></g>
+              <g transform="translate(290 255)"><g class="pin p5"><circle cy="-6" r="26" fill="#2b1810" opacity=".14"/><path d="M0 0c-18-23-23-33-23-42a23 23 0 0 1 46 0c0 9-5 19-23 42z" fill="#2b1810"/><circle cy="-42" r="9" fill="#e8a33d"/></g></g>
+            </g>
+          </svg>
+          <figcaption>Illustration</figcaption>
+        </figure>
       </div>
     </section>
-    <section class="values" id="how" aria-label="Why Roam">
-      <article><span>01</span><h3>Honest by design</h3><p>Every fact comes from OpenStreetMap. No invented ratings, photos or opening hours — if it isn’t mapped, we say so.</p></article>
-      <article><span>02</span><h3>Match your mood</h3><p>Study, stay quiet, meet friends or find a hidden gem. Every score shows the exact tags behind it.</p></article>
-      <article><span>03</span><h3>Plan the visit</h3><p>Compare up to three places, see who is open now, and send a table request through the café’s own contact.</p></article>
+    <section class="steps" id="how" aria-labelledby="stepsTitle">
+      <h2 id="stepsTitle">How it works</h2>
+      <ol>
+        <li><span class="step-n">1</span><h3>Search an area</h3><p>Type a neighbourhood, landmark or city, or share your location. Roam asks OpenStreetMap for cafés within a few kilometres.</p></li>
+        <li><span class="step-n">2</span><h3>Say what you need</h3><p>Pick a mood or tick Wi-Fi, outdoor seating or takeaway. Matches use only listed details, and each point shows where it came from.</p></li>
+        <li><span class="step-n">3</span><h3>Check, then go</h3><p>Compare up to three places, see who is open now, get walking directions, or send a table request to the café yourself.</p></li>
+      </ol>
     </section>
     <section class="discover" id="discover" aria-label="Cafe discovery">
-      <div class="section-top"><div><p class="eyebrow">THE NEIGHBOURHOOD EDIT</p><h2 id="sectionTitle">Places worth a pause</h2><p class="section-sub" id="resultMeta">Choose a location to see cafés nearby.</p></div><div class="result-total" id="resultCount">Ready when you are</div></div>
+      <div class="section-top"><div><h2 id="sectionTitle">Places worth a pause</h2><p class="section-sub" id="resultMeta">Choose a location to see cafés nearby.</p></div><div class="result-total" id="resultCount">Ready when you are</div></div>
       <div class="toolbar">
         <div class="filter-chips" role="group" aria-label="Filter cafes">
           <button class="chip active" data-filter="all">All places</button><button class="chip" data-filter="cafe">Cafés</button><button class="chip" data-filter="coffee">Coffee shops</button><button class="chip" data-filter="restaurant">Coffee & food</button><button class="chip" data-filter="open">● Open now</button><button class="chip" data-filter="saved">♡ Saved</button><button class="chip" data-filter="visited">✓ Been there</button>
@@ -84,7 +101,18 @@
       <section id="comparePanel" class="compare-panel" aria-live="polite" hidden></section>
       <p class="data-note">Place information is community-maintained OpenStreetMap data: nearby places come from the Overpass API and area search uses Nominatim and Photon. Ratings and reviews are opened through external map services when available; Roam never invents venues, ratings or reviews.</p>
     </section>
-  </main>
+  <section class="places-list" aria-labelledby="startTitle">
+      <h2 id="startTitle">Start somewhere</h2>
+      <ul>
+        <li><button type="button" data-place="Boudha, Kathmandu"><span>Boudha</span><small>Kathmandu</small></button></li>
+        <li><button type="button" data-place="Lazimpat, Kathmandu"><span>Lazimpat</span><small>Kathmandu</small></button></li>
+        <li><button type="button" data-place="Kupondole, Lalitpur"><span>Kupondole</span><small>Lalitpur</small></button></li>
+        <li><button type="button" data-place="Pulchowk, Lalitpur"><span>Pulchowk</span><small>Lalitpur</small></button></li>
+        <li><button type="button" data-place="Bhaktapur Durbar Square, Bhaktapur"><span>Bhaktapur Durbar Square</span><small>Bhaktapur</small></button></li>
+        <li><button type="button" id="anywhereButton"><span>Somewhere else</span><small>Type any town or city</small></button></li>
+      </ul>
+    </section>
+    </main>
   <dialog id="reserveDialog" class="reserve-dialog" aria-labelledby="reserveTitle">
     <form id="reserveForm" method="dialog">
       <div class="compare-head"><h3 id="reserveTitle">Request a table</h3><button type="button" id="rsvClose" aria-label="Close">✕</button></div>
