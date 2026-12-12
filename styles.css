@@ -258,3 +258,11 @@ input,select,textarea,button{max-width:100%}
 .cov-note{margin:16px 0 0;font-size:13px;line-height:1.6;color:#8a7360}.cov-note a{color:#7a3f22;font-weight:600}
 @media(max-width:900px){.insights{grid-template-columns:1fr}.best-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.cov li{grid-template-columns:90px 1fr auto}}
+
+/* ===== Weather, shortcuts, print ===== */
+.weather-stat{color:#6b3a20}.weather-stat b{color:#c9622f}
+.shortcuts{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;margin:16px 0 4px;align-items:center}.shortcuts dt{margin:0}.shortcuts dd{margin:0;font-size:14.5px;color:#4a2a18}
+kbd{font:600 12px/1 'IBM Plex Mono',ui-monospace,monospace;background:#f6e4c4;border:1px solid #d9bd8f;border-bottom-width:2px;border-radius:6px;padding:4px 7px}
+.link-button{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline}
+#printArea{display:none}
+@media print{body.printing>*:not(#printArea){display:none!important}body.printing #printArea{display:block;font-family:Georgia,serif;color:#000;padding:24px}body.printing #printArea li{margin:0 0 14px}}

@@ -208,3 +208,9 @@ MIT — see [LICENSE](LICENSE).
 ## Self-hosted map libraries
 
 The published site serves Leaflet 1.9.4 and leaflet.markercluster 1.5.3 from its own `vendor/` folder instead of loading them from a CDN, and its Content-Security-Policy no longer allows any third-party script host. `scripts/assemble-site.mjs` downloads the packages in CI, refuses to continue if the Leaflet files don't match the official integrity hashes, and rewrites the page. CI runs the feature, layout and offline tests against that exact published build before it can deploy. (The source `index.html` still points at the CDN so local development needs no build step.)
+
+## Extras pass (covered by `tests/browser-features.mjs`)
+
+- **Weather** – after a search, current temperature and the chance of rain over the next three hours for the searched area, from Open-Meteo (free, no key; position rounded to about 1 km). Shown only if the forecast loads; otherwise nothing appears.
+- **Print saved list** – a clean printable list of your saved places with your private notes.
+- **Keyboard shortcuts** – press `?` (or use the footer link) for the list.
