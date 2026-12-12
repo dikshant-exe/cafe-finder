@@ -135,3 +135,6 @@ a.location-button{display:inline-flex;align-items:center}
   .chip,.tool-btn,.compare-toggle,.reserve-toggle,.save-button{min-height:36px}
 }
 input,select,textarea,button{max-width:100%}
+
+.sheet-photo{margin:14px 0 0}.sheet-photo-img{width:100%;max-height:200px;object-fit:cover;border-radius:14px;display:block}.sheet-photo .match-note{margin-top:6px}
+.sheet-more{margin:6px 0 4px;font-size:12px}.sheet-more summary{cursor:pointer;font-weight:800;color:#6b3a20}.sheet-more p{margin:8px 0 0;line-height:1.7}.sheet-more a{color:var(--green);font-weight:800}.est{color:#a0735a}

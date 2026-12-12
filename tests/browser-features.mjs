@@ -35,7 +35,7 @@ try {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("pageerror", (e) => errors.push((e.stack || e.message).split("\n").slice(0, 7).join(" | ")));
   await page.route("https://nominatim.openstreetmap.org/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ lat: "27.7172", lon: "85.3240", display_name: "Thamel, Kathmandu, Nepal", importance: 0.5, place_rank: 20, class: "place", type: "suburb" }]) }));
   await page.route("https://overpass-api.de/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data) }));
   await page.route(/wikidata\.org|wikimedia\.org|laptop\.example/, (r) => r.abort());
@@ -110,6 +110,37 @@ try {
   await page.locator("#sheetClose").click();
   assert.equal(await page.locator("#placeSheet").isHidden(), true);
   if (!process.env.ROAM_STUB_LEAFLET) assert.ok(await page.locator(".leaflet-marker-icon").count() > 0, "markers (or clusters) are drawn on the real map");
+
+  // Saved places persist as snapshots and survive reload with no search; export is sanitised CSV.
+  await page.locator(".cafe-card", { hasText: "Garden Pause" }).locator(".save-button").click();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => Boolean(window.L && window.RoamRecommend));
+  await page.locator('[data-filter="saved"]').click();
+  await page.locator(".cafe-name", { hasText: "Garden Pause" }).waitFor();
+  assert.deepEqual((await page.locator(".cafe-name").allInnerTexts()).sort(), ["Bare Bones", "Garden Pause"], "saved places are listed without searching again");
+  assert.match(await page.locator("#resultCount").innerText(), /2 places shown/);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#exportSaved").click()]);
+  assert.equal(download.suggestedFilename(), "roam-saved-places.csv");
+  const csv = await (await import("node:fs/promises")).readFile(await download.path(), "utf8");
+  assert.match(csv, /Garden Pause/);
+  await page.locator(".cafe-card").first().locator(".save-button").click();
+  await page.locator(".cafe-card").first().locator(".save-button").click();
+  assert.match(await page.locator(".empty-results").innerText(), /haven.t saved any places yet/);
+  await page.locator('[data-filter="all"]').click();
+
+  // Directions are name-based (so Google resolves the real café) with the exact pin as an explicit alternative.
+  await page.locator("#placeInput").fill("Thamel");
+  await page.getByRole("button", { name: "Explore ↗" }).click();
+  await page.getByText("3 places shown").waitFor();
+  const dir = await page.locator(".cafe-card", { hasText: "Laptop Lane" }).locator('.cafe-actions a:has-text("Directions")').getAttribute("href");
+  assert.match(dir, /^https:\/\/www\.google\.com\/maps\/dir\/\/Laptop%20Lane\/@27\.718,85\.325,18z$/);
+  await page.locator(".cafe-card", { hasText: "Laptop Lane" }).click({ position: { x: 40, y: 20 } });
+  assert.match(await page.locator(".sheet-head").innerText(), /min walk \(estimate\)/);
+  assert.equal(await page.locator('#placeSheet a[href^="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=27.718,85.325"]').count(), 1);
+  assert.equal(await page.locator('#placeSheet a[href^="https://www.openstreetmap.org/directions"]').count(), 1);
+  assert.equal(await page.locator('#placeSheet a:has-text("Reviews & photos on Google Maps")').count(), 1);
+  assert.doesNotMatch(await page.locator(".cafe-card", { hasText: "Bare Bones" }).locator('.cafe-actions a:has-text("Reviews")').getAttribute("href"), /Address%20not%20listed/);
+  await page.locator("#sheetClose").click();
 
   // Keyboard: the intent buttons are focusable and activate with Enter.
   await page.locator('[data-intent="quiet"]').focus();
@@ -227,7 +258,7 @@ try {
   assert.match(check, /overpass-api\.de[\s\S]*blocked or offline/);
   assert.equal(await dead.locator(".cafe-card").count(), 0, "no fabricated places when every service fails");
 
-  assert.deepEqual(errors, [], "no uncaught page errors");
+  assert.deepEqual(errors, [], "no uncaught page errors: " + JSON.stringify(errors));
   console.log("Feature tests passed: Roam Match, no-data honesty, compare, keyboard, recent searches, table requests, backup-service fallback.");
 } catch (e) { failed = true; console.error(e); }
 finally { await browser.close(); server.close(); }
