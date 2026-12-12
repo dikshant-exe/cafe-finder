@@ -1,3 +1,4 @@
+import fs from "node:fs";
 // Feature tests for Roam Match, compare and recent searches. Mocked services only:
 // they prove UI behaviour, not live OpenStreetMap availability (see tests/live-check.mjs).
 // Set ROAM_STUB_LEAFLET=1 to run offline with a minimal Leaflet stand-in.
@@ -39,6 +40,8 @@ try {
   await page.route("https://nominatim.openstreetmap.org/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ lat: "27.7172", lon: "85.3240", display_name: "Thamel, Kathmandu, Nepal", importance: 0.5, place_rank: 20, class: "place", type: "suburb" }]) }));
   await page.route("https://overpass-api.de/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data) }));
   await page.route(/wikidata\.org|wikimedia\.org|laptop\.example/, (r) => r.abort());
+  await page.route("https://t0.gstatic.com/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: fs.readFileSync("icons/icon-192.png") }));
+  await page.route("https://www.google.com/maps*", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<p>google stub</p>" }));
   await page.route("https://overpass.kumi.systems/**", (r) => r.abort());
   await page.route("https://overpass.private.coffee/**", (r) => r.abort());
   await page.route("https://photon.komoot.io/**", (r) => r.abort());
@@ -140,7 +143,31 @@ try {
   assert.equal(await page.locator('#placeSheet a[href^="https://www.openstreetmap.org/directions"]').count(), 1);
   assert.equal(await page.locator('#placeSheet a:has-text("Reviews & photos on Google Maps")').count(), 1);
   assert.doesNotMatch(await page.locator(".cafe-card", { hasText: "Bare Bones" }).locator('.cafe-actions a:has-text("Reviews")').getAttribute("href"), /Address%20not%20listed/);
+  const rev = await page.locator(".cafe-card", { hasText: "Laptop Lane" }).locator('.cafe-actions a:has-text("Reviews")').getAttribute("href");
+  assert.match(rev, /^https:\/\/www\.google\.com\/maps\/search\/Laptop\+Lane[^/]*\/@27\.718,85\.325,17z$/);
+  assert.doesNotMatch(rev, /maps\/place\//);
+  // Logos: only places with a website get a logo image; the others keep the letter.
+  await page.locator(".cafe-card", { hasText: "Laptop Lane" }).locator(".avatar-logo").waitFor();
+  assert.equal(await page.locator(".cafe-card", { hasText: "Bare Bones" }).locator(".avatar-logo").count(), 0);
+  // Google card is loaded only on click.
+  assert.equal(await page.locator("iframe.google-frame").count(), 0);
+  await page.locator("#sheetGoogle").click();
+  assert.match(await page.locator("iframe.google-frame").getAttribute("src"), /^https:\/\/www\.google\.com\/maps\?q=Laptop%20Lane.*output=embed$/);
+  assert.equal(await page.locator("iframe.google-frame").getAttribute("sandbox") !== null, true);
+  // Stats strip counts only listed data.
+  assert.match(await page.locator("#statsStrip").innerText(), /3 mapped/);
+  assert.match(await page.locator("#statsStrip").innerText(), /1 list Wi-Fi/);
+  // Mood tile sets the intent and shows Roam's pick.
   await page.locator("#sheetClose").click();
+  await page.locator('[data-mood="work"]').click();
+  assert.match(await page.locator(".roam-pick .pick-name").innerText(), /Laptop Lane/);
+  await page.locator('[data-mood="work"]').click();
+  await page.locator('[data-intent="work"]').click();
+  assert.equal(await page.locator(".roam-pick").count(), 0);
+  // "/" focuses search.
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("/");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "placeInput");
 
   // Keyboard: the intent buttons are focusable and activate with Enter.
   await page.locator('[data-intent="quiet"]').focus();

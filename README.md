@@ -161,3 +161,10 @@ cafe-finder/
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Added in the "next level" pass (each covered by `tests/browser-features.mjs`)
+
+- **Logos beside café names** – when a place lists a website in OpenStreetMap, its icon is requested from Google's favicon service and shown on the card; if it fails to load or is tiny, the letter avatar stays. Places without a website never show a logo.
+- **Reviews link fixed** – opens a Google Maps *search* for the café's name near its coordinates. Roam has no reviews or ratings of its own and never invents any.
+- **Google card in the sheet** – "Show Google rating & reviews here" embeds Google Maps only after you press it (sandboxed iframe, privacy note, fallback link). The embed is third-party and could not be tested live from CI; it may be blank for some places.
+- **Stats strip**, **Roam's pick** (only when a mood is chosen, only from listed data, says so when there isn't enough), **similar places nearby**, **mood tiles**, **time-aware greeting**, **`/` to search**, **Search this area** after dragging the map, and **Plan a coffee crawl** from saved places (nearest-first, max 8 stops, straight-line distance estimate).
