@@ -122,7 +122,7 @@ try {
   await page.locator(".cafe-name", { hasText: "Garden Pause" }).waitFor();
   assert.deepEqual((await page.locator(".cafe-name").allInnerTexts()).sort(), ["Bare Bones", "Garden Pause"], "saved places are listed without searching again");
   assert.match(await page.locator("#resultCount").innerText(), /2 places shown/);
-  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#exportSaved").click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), (async () => { await page.locator(".more-menu summary").click(); await page.locator("#exportSaved").click(); })()]);
   assert.equal(download.suggestedFilename(), "roam-saved-places.csv");
   const csv = await (await import("node:fs/promises")).readFile(await download.path(), "utf8");
   assert.match(csv, /Garden Pause/);

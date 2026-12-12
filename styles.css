@@ -166,3 +166,10 @@ input,select,textarea,button{max-width:100%}
 
 .tag-closing{background:#fde9cf;color:#a24a0e;border-color:#f0c08a}
 .share-banner{background:#fff3dc;border-bottom:1px solid #e3b77f;color:#4a2a18;font-size:13px;padding:12px 16px;text-align:center}.share-banner[hidden]{display:none}.share-banner .btn{margin-left:6px;padding:6px 12px;font-size:12px}
+
+/* ===== Tidier toolbar ===== */
+.more-menu{position:relative;display:inline-block}.more-menu summary{list-style:none;cursor:pointer}.more-menu summary::-webkit-details-marker{display:none}
+.more-pop{position:absolute;z-index:700;top:calc(100% + 8px);left:0;min-width:210px;display:grid;gap:6px;padding:10px;background:#fffaf1;border:1px solid #e6d3b8;border-radius:16px;box-shadow:0 18px 40px #5a2c1630}
+.more-pop .tool-btn{width:100%;text-align:left;border-radius:10px}
+.mood-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:860px}.mood-label{grid-column:1/-1}
+@media(max-width:900px){.mood-row{display:flex}}
