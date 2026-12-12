@@ -195,3 +195,5 @@ MIT — see [LICENSE](LICENSE).
 
 - A roasted-coffee hero (espresso, milk and saffron) with a Young Serif headline and Instrument Sans body text, replacing the plainer first screen.
 - New sections: How it works and Start somewhere (neighbourhood shortcuts). No statistics, testimonials or ratings were added.
+
+- Lighter caramel hero with a subtle paper grain. Pins on the hero map pick a mood; "What do you need right now?" tiles apply Wi-Fi, outdoor, takeaway and open-now filters (only on what OpenStreetMap lists, and only after you have searched an area); "Pick up where you left off" reloads your last saved results.

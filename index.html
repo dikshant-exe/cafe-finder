@@ -50,6 +50,7 @@
           <div class="quick-search"><span>Popular</span><button type="button" data-place="Thamel, Kathmandu">Thamel</button><button type="button" data-place="Jhamsikhel, Lalitpur">Jhamsikhel</button><button type="button" data-place="Patan Durbar Square, Lalitpur">Patan</button></div>
           <div class="mood-row" role="group" aria-label="Pick a mood"><span class="mood-label">Or start from a mood</span><button type="button" class="mood" data-mood="work" aria-pressed="false"><b>Study &amp; work</b><small>Wi-Fi, long hours</small></button><button type="button" class="mood" data-mood="quiet" aria-pressed="false"><b>Quiet</b><small>Calm, independent</small></button><button type="button" class="mood" data-mood="social" aria-pressed="false"><b>With friends</b><small>Seats &amp; food</small></button><button type="button" class="mood" data-mood="outdoor" aria-pressed="false"><b>Fresh air</b><small>Outdoor seating</small></button><button type="button" class="mood" data-mood="explore" aria-pressed="false"><b>Hidden gems</b><small>Independent finds</small></button></div>
           <div class="quick-search" id="recentSearches" hidden></div>
+          <p class="resume" id="resume" hidden></p>
         </div>
         <figure class="hero-map">
           <svg class="map-art" viewBox="0 0 520 560" role="img" aria-label="Simple illustration of a street map with café pins" focusable="false">
@@ -68,8 +69,25 @@
               <g transform="translate(290 255)"><g class="pin p5"><circle cy="-6" r="26" fill="#2b1810" opacity=".14"/><path d="M0 0c-18-23-23-33-23-42a23 23 0 0 1 46 0c0 9-5 19-23 42z" fill="#2b1810"/><circle cy="-42" r="9" fill="#e8a33d"/></g></g>
             </g>
           </svg>
-          <figcaption>Illustration</figcaption>
+          <div class="pin-layer">
+            <button type="button" class="pin-btn" style="left:22%;top:30%" data-pin-mood="quiet" aria-label="Choose the Quiet mood"><span>Quiet</span></button>
+            <button type="button" class="pin-btn" style="left:62%;top:21%" data-pin-mood="social" aria-label="Choose the With friends mood"><span>With friends</span></button>
+            <button type="button" class="pin-btn" style="left:86%;top:52%" data-pin-mood="outdoor" aria-label="Choose the Fresh air mood"><span>Fresh air</span></button>
+            <button type="button" class="pin-btn" style="left:33%;top:58%" data-pin-mood="explore" aria-label="Choose the Hidden gems mood"><span>Hidden gems</span></button>
+            <button type="button" class="pin-btn main" style="left:56%;top:45%" data-pin-mood="work" aria-label="Choose the Study and work mood"><span>Study &amp; work</span></button>
+          </div>
+          <figcaption>Tap a pin to pick a mood</figcaption>
         </figure>
+      </div>
+    </section>
+    <section class="needs" aria-labelledby="needsTitle">
+      <h2 id="needsTitle">What do you need right now?</h2>
+      <div class="needs-grid">
+        <button type="button" class="need" id="nearOpen"><b>Open now, near me</b><small>Uses your location once</small></button>
+        <button type="button" class="need" data-need="wifi"><b>A place with Wi-Fi</b><small>Only places that list it</small></button>
+        <button type="button" class="need" data-need="outdoor"><b>Somewhere outside</b><small>Outdoor seating listed</small></button>
+        <button type="button" class="need" data-need="takeaway"><b>Coffee to go</b><small>Takeaway listed</small></button>
+        <button type="button" class="need" data-need="open"><b>Open right now</b><small>In the area you searched</small></button>
       </div>
     </section>
     <section class="steps" id="how" aria-labelledby="stepsTitle">
