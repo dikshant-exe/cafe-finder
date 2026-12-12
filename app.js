@@ -439,7 +439,7 @@ function pickHtml(list){
 
 function renderList(){
   const list=filteredCafes();
-  renderStats();
+  renderStats();renderInsights();
   $("resultCount").textContent=(cafes.length||(activeFilter==="saved"&&list.length))?list.length+" places shown":(hasSearched?"No places found":"Ready when you are");
   $("panelCount").textContent=list.length+" "+(list.length===1?"result":"results");
   $("resultMeta").textContent=cafes.length?"Within "+(SEARCH_RADIUS_METERS/1000)+" km · Community-mapped place data":"Choose a location to see nearby cafés.";
@@ -522,11 +522,16 @@ function showError(message,retryFn){
   }
 }
 
+function goToMap(){
+  const el=document.getElementById("discover");if(!el)return;
+  el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+}
 async function discover(lat,lon,label){
   if(!Number.isFinite(lat)||!Number.isFinite(lon)){
     status("That area could not be located precisely. Try a more specific place name.");
     return;
   }
+  goToMap();
   const id=++sequence;
   if(discoveryController)discoveryController.abort();
   discoveryController=new AbortController();
@@ -867,7 +872,7 @@ function sheetHtml(c){
   <section class="sheet-google"><h4>Ratings &amp; reviews</h4><div id="googleSlot"><button type="button" class="btn ghost" id="sheetGoogle">Show Google rating &amp; reviews here</button><p class="match-note">Roam has no reviews of its own. This loads Google Maps inside the page, and Google will see your IP address once you press it. It may not find every café.</p></div></section>
   ${m?`<section class="sheet-match"><h4>Roam Match</h4>${m}</section>`:""}
   <div class="sheet-actions"><a class="btn" href="${gmapsDirections(c)}" target="_blank" rel="noopener noreferrer">Directions ↗</a><a class="btn ghost" href="${gmapsPlace(c)}" target="_blank" rel="noopener noreferrer">Reviews &amp; photos on Google Maps ↗</a><button type="button" class="btn ghost" id="sheetReserve">Request a table</button><button type="button" class="btn ghost" id="sheetSave">${saved.has(c.id)?"♥ Saved":"♡ Save"}</button><button type="button" class="btn ghost" id="sheetCompare">${compareIds.has(c.id)?"✓ Comparing":"+ Compare"}</button><button type="button" class="btn ghost" id="sheetShare">Share place</button></div>
-  <details class="sheet-more"><summary>More ways to get there</summary><p><a href="${gmapsExactPin(c)}" target="_blank" rel="noopener noreferrer">Walking directions to the exact map pin ↗</a> · <a href="${osmDirections(c)}" target="_blank" rel="noopener noreferrer">OpenStreetMap directions ↗</a></p><p class="match-note">Google Maps links search by the café’s name near its mapped position. If the café is new or unlisted there, use the exact-pin link.</p></details>
+  <details class="sheet-more"><summary>More ways to get there</summary><p><a href="geo:${c.lat},${c.lon}?q=${c.lat},${c.lon}(${encodeURIComponent(c.name)})">Open in your maps app (Organic Maps, OsmAnd…)</a> · <a href="${gmapsExactPin(c)}" target="_blank" rel="noopener noreferrer">Walking directions to the exact map pin ↗</a> · <a href="${osmDirections(c)}" target="_blank" rel="noopener noreferrer">OpenStreetMap directions ↗</a></p><p class="match-note">Google Maps links search by the café’s name near its mapped position. If the café is new or unlisted there, use the exact-pin link.</p></details>
   <p class="match-note">Listing data © OpenStreetMap contributors${osm?` · <a href="${osm}" target="_blank" rel="noopener noreferrer">View or fix this listing ↗</a>`:""}. Logo shown only if the café’s own website or Wikimedia provides one.</p>`;
 }
 function openSheet(c){
@@ -1060,6 +1065,34 @@ function exportSaved(){
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast("Exported "+savedPlaces.size+" saved places.");
 }
 $("exportSaved").addEventListener("click",exportSaved);
+
+/* ---- Area insights: best-for-each-mood, how complete the map is here, GPX export. OpenStreetMap data only. ---- */
+function renderInsights(){
+  const el=$("insights");if(!el)return;
+  if(!cafes.length||!Rec){el.hidden=true;el.innerHTML="";return}
+  const best=Object.keys(Rec.INTENTS).map(k=>{
+    const ranked=cafes.map(c=>({c,m:Rec.score(c,k)})).filter(o=>o.m&&o.m.enoughData&&o.m.percent>0).sort((x,y)=>y.m.percent-x.m.percent||(x.c.distance||0)-(y.c.distance||0));
+    return{k,top:ranked[0]};
+  });
+  const tile=b=>b.top?`<button type="button" class="best-tile" data-best="${escapeHtml(b.top.c.id)}"><span class="best-mood">${escapeHtml(Rec.INTENTS[b.k].label)}</span><b>${escapeHtml(b.top.c.name)}</b><small>${b.top.m.percent}% match from listed data</small></button>`:`<div class="best-tile none"><span class="best-mood">${escapeHtml(Rec.INTENTS[b.k].label)}</span><b>Not enough listed data</b><small>Roam won’t guess</small></div>`;
+  const n=cafes.length,t=c=>c.tags||{};
+  const cov=[["Opening hours",cafes.filter(c=>c.opening).length],["Website",cafes.filter(c=>c.website).length],["Phone",cafes.filter(c=>c.phone).length],["Wi-Fi",cafes.filter(c=>["wlan","yes","free"].includes(t(c).internet_access)).length],["Outdoor seating",cafes.filter(c=>t(c).outdoor_seating==="yes").length],["Takeaway",cafes.filter(c=>t(c).takeaway==="yes").length]];
+  const bar=([l,v])=>`<li><span>${l}</span><span class="cov-bar" aria-hidden="true"><i style="width:${Math.round(v/n*100)}%"></i></span><b>${v} of ${n}</b></li>`;
+  const ll=lastSearch&&Number.isFinite(lastSearch.lat)?`https://www.openstreetmap.org/#map=16/${lastSearch.lat.toFixed(5)}/${lastSearch.lon.toFixed(5)}`:"https://www.openstreetmap.org/";
+  el.hidden=false;
+  el.innerHTML=`<div class="insight-col"><h3>Best in this area, by mood</h3><div class="best-grid">${best.map(tile).join("")}</div></div>
+  <div class="insight-col"><h3>How complete is the map here?</h3><ul class="cov">${cov.map(bar).join("")}</ul><p class="cov-note">Missing details are usually just unmapped, not absent. Anyone can add them: <a href="${ll}" target="_blank" rel="noopener noreferrer">improve this area on OpenStreetMap ↗</a></p></div>`;
+  el.querySelectorAll("[data-best]").forEach(b=>b.addEventListener("click",()=>{selectCafe(b.dataset.best,true);const m=document.getElementById("map");if(m)m.scrollIntoView({behavior:"smooth",block:"center"})}));
+}
+function xmlEsc(s){return String(s).replace(/[<>&"']/g,ch=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;","'":"&apos;"}[ch]))}
+function exportGpx(){
+  if(!savedPlaces.size){toast("Nothing saved yet. Tap ♡ on a place first.","error");return}
+  const wpts=[...savedPlaces.values()].map(p=>`  <wpt lat="${(+p.lat).toFixed(6)}" lon="${(+p.lon).toFixed(6)}"><name>${xmlEsc(p.name)}</name>${p.address&&p.address!=="Address not listed"?`<desc>${xmlEsc(p.address)}</desc>`:""}</wpt>`).join("\n");
+  const xml=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Roam" xmlns="http://www.topografix.com/GPX/1/1">\n${wpts}\n</gpx>\n`;
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([xml],{type:"application/gpx+xml"}));a.download="roam-saved-places.gpx";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast("Exported "+savedPlaces.size+" places as GPX for OsmAnd, Organic Maps and other apps.");
+}
+$("exportGpx").addEventListener("click",exportGpx);
 
 /* ---- Search this area (after the user drags the map) ---- */
 function bindMapExtras(){
