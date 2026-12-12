@@ -85,7 +85,7 @@ const LAST_KEY="roam-last-search-v1";
    (it is re-derived from the public café coordinates), so no personal position is kept. */
 function rememberLast(label){if(label==="your current location")return;try{localStorage.setItem(LAST_KEY,JSON.stringify({label,at:Date.now(),places:cafes.slice(0,120).map(p=>{const{distance,...rest}=p;return rest})}))}catch{}}
 function offlineBanner(on,text){const b=$("offlineBanner");if(!b)return;b.hidden=!on;if(text)b.textContent=text}
-function loadLastSearch(){
+function loadLastSearch(quiet){
   let last;try{last=JSON.parse(localStorage.getItem(LAST_KEY)||"null")}catch{}
   if(!last||!Array.isArray(last.places)||!last.places.length)return false;
   const mins=Math.max(1,Math.round((Date.now()-last.at)/60000)),ago=mins<90?mins+" min":Math.round(mins/60)+" h";
@@ -95,6 +95,7 @@ function loadLastSearch(){
   lastSearch={lat:cLat,lon:cLon,label:last.label};
   cafes=ok.map(p=>({...p,distance:distanceKm([cLat,cLon],[p.lat,p.lon])}));
   renderMarkers(true);renderList();
+  if(quiet){status("Showing your saved results near "+last.label+" (from "+ago+" ago). Search again for fresh data.");document.getElementById("discover").scrollIntoView({behavior:"smooth"});return true}
   offlineBanner(true,"You’re offline. Showing your last search ("+last.label+", saved "+ago+" ago). Opening hours and details may be out of date.");
   status("Offline: showing your last search near "+last.label+".");
   return true;
@@ -1140,3 +1141,31 @@ renderHistory();
 initMap();
 if(location.hash.length>1)applyHash();
 else if(navigator.onLine===false){offlineBanner(true,"You’re offline.");loadLastSearch()}
+
+$("anywhereButton").addEventListener("click",()=>{window.scrollTo({top:0});$("placeInput").focus()});
+
+/* ---- Landing helpers ---- */
+(function landing(){
+  const chip=f=>document.querySelector('[data-filter="'+f+'"]');
+  const goDiscover=()=>document.getElementById("discover").scrollIntoView({behavior:"smooth"});
+  /* Pins on the hero map pick a mood */
+  document.querySelectorAll("[data-pin-mood]").forEach(b=>b.addEventListener("click",()=>{const m=document.querySelector('.mood[data-mood="'+b.dataset.pinMood+'"]');if(m)m.click()}));
+  /* "What do you need?" tiles */
+  document.querySelectorAll("[data-need]").forEach(b=>b.addEventListener("click",()=>{
+    const n=b.dataset.need;
+    if(!cafes.length){toast("Pick an area first, then Roam can filter it for you.","error");window.scrollTo({top:0,behavior:"smooth"});$("placeInput").focus();return}
+    if(n==="open"){chip("open").click()}
+    else{const x=document.querySelector('[data-amen="'+n+'"]');if(x&&x.getAttribute("aria-pressed")!=="true")x.click()}
+    goDiscover();
+  }));
+  /* Near me, open now */
+  const nm=$("nearOpen");if(nm)nm.addEventListener("click",()=>{chip("open").click();$("locateButton").click()});
+  /* Continue where you left off + passport count */
+  const box=$("resume");if(!box)return;
+  let last;try{last=JSON.parse(localStorage.getItem(LAST_KEY)||"null")}catch{}
+  const parts=[];
+  if(last&&Array.isArray(last.places)&&last.places.length)parts.push('<button type="button" class="resume-btn" id="resumeLast">Pick up where you left off: '+last.places.length+' places near '+escapeHtml(String(last.label).slice(0,60))+'</button>');
+  if(savedPlaces.size)parts.push('<span class="resume-note">'+savedPlaces.size+' saved</span>');
+  if(visitedPlaces.size)parts.push('<span class="resume-note">'+visitedPlaces.size+' in your passport</span>');
+  if(parts.length){box.hidden=false;box.innerHTML=parts.join("");const r=$("resumeLast");if(r)r.addEventListener("click",()=>loadLastSearch(true))}
+})();

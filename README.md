@@ -190,3 +190,10 @@ MIT — see [LICENSE](LICENSE).
 ## Supply-chain pass
 
 - Leaflet 1.9.4 (script and stylesheet) is loaded with Subresource Integrity hashes, so a tampered CDN file is refused by the browser. CI loads the real files, so a wrong hash would fail the browser tests. leaflet.markercluster is still loaded without a hash (not yet verified from here).
+
+## Landing redesign
+
+- A roasted-coffee hero (espresso, milk and saffron) with a Young Serif headline and Instrument Sans body text, replacing the plainer first screen.
+- New sections: How it works and Start somewhere (neighbourhood shortcuts). No statistics, testimonials or ratings were added.
+
+- Lighter caramel hero with a subtle paper grain. Pins on the hero map pick a mood; "What do you need right now?" tiles apply Wi-Fi, outdoor, takeaway and open-now filters (only on what OpenStreetMap lists, and only after you have searched an area); "Pick up where you left off" reloads your last saved results.

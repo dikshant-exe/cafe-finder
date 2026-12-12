@@ -199,6 +199,15 @@ try {
   assert.equal(await imp.locator(".cafe-card").count(), 1);
   assert.match(await imp.locator(".cafe-name").innerText(), /Shared <b>Cafe<\/b>/);
   await imp.close();
+  // Landing helpers: hero pins pick a mood, need tiles apply listed-amenity filters.
+  await page.locator('[data-pin-mood="quiet"]').click({ force: true });
+  assert.equal(await page.locator('.mood[data-mood="quiet"]').getAttribute("aria-pressed"), "true");
+  await page.locator('[data-intent="quiet"]').click();
+  await page.locator('[data-need="wifi"]').click();
+  assert.equal(await page.locator('[data-amen="wifi"]').getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator(".cafe-card").count(), 1);
+  await page.locator('[data-amen="wifi"]').click();
+  assert.equal(await page.locator(".cafe-card").count(), 3);
   // "/" focuses search.
   await page.locator("body").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("/");
