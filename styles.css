@@ -163,3 +163,6 @@ input,select,textarea,button{max-width:100%}
 .passport-stat b{color:#2f6b3d}
 
 .offline-banner{position:sticky;top:0;z-index:1200;background:#2e1c12;color:#fff;font-size:12px;font-weight:700;padding:9px 16px;text-align:center}.offline-banner[hidden]{display:none}
+
+.tag-closing{background:#fde9cf;color:#a24a0e;border-color:#f0c08a}
+.share-banner{background:#fff3dc;border-bottom:1px solid #e3b77f;color:#4a2a18;font-size:13px;padding:12px 16px;text-align:center}.share-banner[hidden]{display:none}.share-banner .btn{margin-left:6px;padding:6px 12px;font-size:12px}

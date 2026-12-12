@@ -25,6 +25,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Roam","url":"https://dikshant-exe.github.io/cafe-finder/","applicationCategory":"TravelApplication","operatingSystem":"Any","description":"Discover cafés near you using open OpenStreetMap data, with transparent matching and no invented ratings.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 </head>
 <body>
   <a class="skip-link" href="#discover">Skip to cafés</a>
@@ -68,7 +69,7 @@
         <div class="filter-chips" role="group" aria-label="Filter cafes">
           <button class="chip active" data-filter="all">All places</button><button class="chip" data-filter="cafe">Cafés</button><button class="chip" data-filter="coffee">Coffee shops</button><button class="chip" data-filter="restaurant">Coffee & food</button><button class="chip" data-filter="open">● Open now</button><button class="chip" data-filter="saved">♡ Saved</button><button class="chip" data-filter="visited">✓ Been there</button>
         </div>
-        <div class="tool-actions"><label class="sort-control">RADIUS <select id="radiusSelect"><option value="1">1 km</option><option value="2">2 km</option><option value="3.5" selected>3.5 km</option><option value="5">5 km</option></select></label><button type="button" id="surpriseButton" class="tool-btn">✦ Surprise me</button><button type="button" id="shareButton" class="tool-btn">Share search</button><button type="button" id="exportSaved" class="tool-btn">Export saved</button><button type="button" id="crawlButton" class="tool-btn">Plan a coffee crawl</button><button type="button" id="copySaved" class="tool-btn">Copy saved list</button></div><label class="sort-control">SORT BY <select id="sortSelect"><option value="distance">Nearest</option><option value="name">Name A–Z</option><option value="match">Best match</option></select></label>
+        <div class="tool-actions"><label class="sort-control">RADIUS <select id="radiusSelect"><option value="1">1 km</option><option value="2">2 km</option><option value="3.5" selected>3.5 km</option><option value="5">5 km</option></select></label><button type="button" id="surpriseButton" class="tool-btn">✦ Surprise me</button><button type="button" id="shareButton" class="tool-btn">Share search</button><button type="button" id="exportSaved" class="tool-btn">Export saved</button><button type="button" id="crawlButton" class="tool-btn">Plan a coffee crawl</button><button type="button" id="copySaved" class="tool-btn">Copy saved list</button><button type="button" id="shareListButton" class="tool-btn">Share list link</button></div><label class="sort-control">SORT BY <select id="sortSelect"><option value="distance">Nearest</option><option value="name">Name A–Z</option><option value="match">Best match</option></select></label>
       </div>
       <div class="amen-row" role="group" aria-label="Only show places that list…"><span class="mood-label">MUST LIST:</span><button type="button" class="amen" data-amen="wifi" aria-pressed="false">Wi-Fi</button><button type="button" class="amen" data-amen="outdoor" aria-pressed="false">Outdoor seating</button><button type="button" class="amen" data-amen="takeaway" aria-pressed="false">Takeaway</button><button type="button" class="amen" data-amen="wheelchair" aria-pressed="false">Wheelchair access</button></div>
           <div class="intent-bar" role="group" aria-label="What are you looking for?"><span class="intent-label">ROAM MATCH</span><button type="button" class="chip" data-intent="work" aria-pressed="false">Study &amp; work</button><button type="button" class="chip" data-intent="quiet" aria-pressed="false">Quiet</button><button type="button" class="chip" data-intent="social" aria-pressed="false">Socialising</button><button type="button" class="chip" data-intent="food" aria-pressed="false">Coffee &amp; food</button><button type="button" class="chip" data-intent="outdoor" aria-pressed="false">Outdoor seating</button><button type="button" class="chip" data-intent="explore" aria-pressed="false">Hidden gems</button><span class="intent-note">Scores come only from OpenStreetMap tags. Each card shows which signals are verified and which are estimates.</span></div>
@@ -100,6 +101,7 @@
       <p class="match-note" id="rsvContact"></p>
     </form>
   </dialog>
+  <div id="shareBanner" class="share-banner" role="status" hidden></div>
   <div id="offlineBanner" class="offline-banner" role="status" hidden></div>
   <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
   <footer class="site-footer">

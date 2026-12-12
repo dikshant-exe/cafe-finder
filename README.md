@@ -180,3 +180,9 @@ MIT — see [LICENSE](LICENSE).
 
 - **Works offline** – a service worker (`sw.js`) caches the app shell and the pinned Leaflet files so Roam opens without a connection. It never caches or intercepts OpenStreetMap, Nominatim, Photon, map tiles or Google; those always go live.
 - **Last search** – your most recent successful search is kept in your browser; offline, Roam shows it under an explicit banner ("hours and details may be out of date"). New searches and map tiles still need a connection.
+
+## Sharing pass (covered by `tests/recommend.test.mjs` and `tests/browser-features.mjs`)
+
+- **Closes in N min** – shown on a card only when the place is open now under a simple, fully-parsed `opening_hours` rule and closes within an hour. Anything Roam can't parse shows nothing instead of a guess.
+- **Share list link** – encodes up to 15 saved places (name and position only) in the URL fragment, which never reaches a server. The recipient sees the names and chooses "Save to my list"; nothing is saved automatically, and names are escaped.
+- **Structured data** – a schema.org `WebApplication` block for search engines (static, no tracking).
