@@ -103,8 +103,8 @@ try {
     await page.locator(".cafe-card").first().waitFor();
     await page.locator("#pickSpot").click();
     assert.equal(await page.locator("#pickSpot").getAttribute("aria-pressed"), "true");
-    const box = await page.locator("#map").boundingBox();
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.locator("#map").scrollIntoViewIfNeeded();
+    await page.locator("#map").click({ position: { x: 200, y: 220 } });
     await page.waitForFunction(() => /your pinned spot/.test(document.getElementById("statusMessage").textContent));
     assert.equal(await page.locator("#pickSpot").getAttribute("aria-pressed"), "false");
     const ls = await page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
