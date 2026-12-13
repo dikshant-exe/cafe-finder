@@ -234,3 +234,9 @@ The published site serves Leaflet 1.9.4 and leaflet.markercluster 1.5.3 from its
 - **Back up / restore** — one JSON file with your saved places, journal, notes, visits and added cafés. Restores validate the file and ask before replacing anything.
 
 Tests: `tests/journal.mjs`, `tests/precise-location.mjs` (mocked services; they prove UI behaviour, not live service availability).
+
+## Location, robustness and honesty
+
+- **Use my location** now shows a pulsing “You are here” dot and frames you together with the nearest places. “◎ Centre on me” recentres the map. A “Closest to you” card gives distance, walking minutes (a straight-line estimate) and whether it is open when the hours are listed.
+- **How this search worked** under the list shows the exact search point, device accuracy, radius and counts by source.
+- `tests/robustness.mjs` throws bad input at the app: junk and markup in the search box, malformed share links, corrupted saved data, hostile map-data records, broken or empty service responses, denied/unavailable/timed-out location, out-of-range journal and timer values, and invalid backup files.

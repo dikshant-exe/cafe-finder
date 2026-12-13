@@ -74,6 +74,13 @@ try {
   const status = await page.locator("#statusMessage").innerText();
   assert.match(status, /within 500 m/);
   assert.doesNotMatch(status, /may be off/);
+  // The closest place is surfaced with a walking time and opens its sheet.
+  const nearest = await page.locator(".nearest-card").innerText();
+  assert.match(nearest, /Closest to you/);
+  assert.match(nearest, /min on foot/);
+  await page.locator(".nearest-card").click();
+  await page.locator("#placeSheet").waitFor({ state: "visible" });
+  await page.locator("#sheetClose").evaluate((e) => e.click());
   // Transparency: the search centre, accuracy and counts are shown, with OSM links.
   await page.locator(".search-info summary").click();
   const info = await page.locator(".search-info").innerText();
