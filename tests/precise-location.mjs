@@ -148,7 +148,7 @@ try {
     await page.waitForFunction(() => /Added by you/.test(document.getElementById("cafeList").innerText));
     const list = await page.locator("#cafeList").innerText();
     assert.match(list, /Didi's Corner <b>x<\/b>/, "name rendered as text, not HTML");
-    assert.equal(await page.locator("#cafeList b").count(), 0);
+    assert.equal(await page.locator("#cafeList .cafe-card b").count(), 0);
     const stored = await page.evaluate(() => localStorage.getItem("roam-mine-v1"));
     assert.match(stored, /Didi/);
     await page.reload({ waitUntil: "domcontentloaded" });

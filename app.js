@@ -646,7 +646,7 @@ async function discover(lat,lon,label,accuracyM){
     renderList();
     if(pendingPlace){const pid=pendingPlace;pendingPlace=null;if(cafes.some(x=>x.id===pid))setTimeout(()=>selectCafe(pid,true),0)}
     $("sectionTitle").textContent="Cafés near "+label.split(",")[0];
-    if(label&&!/^(your current location|the shared area|this map area)$/.test(label))remember(label);
+    if(label&&!/^(your current location|your pinned spot|the shared area|this map area)$/.test(label)&&!/^the midpoint between /.test(label))remember(label);
     if(usedFallback){status("Showing "+cafes.length+" cafés from a backup OpenStreetMap service because the main data servers are overloaded or unreachable. The list may be incomplete.");$("resultMeta").textContent="Backup service · up to 40 places · may be incomplete";return}
     if(cafes.length)status(foundMessage(label));
     else status("No cafés were mapped near "+label+". Try a nearby neighbourhood.");
@@ -1193,7 +1193,7 @@ async function showRoute(c){
   const out=$("routeResult"),btn=$("sheetRoute");if(!out||!btn)return;
   if(!lastSearch||!Number.isFinite(lastSearch.lat)){out.textContent="Search an area or use your location first, so Roam knows where to start.";return}
   btn.disabled=true;out.textContent="Finding a walking route…";
-  const from=lastSearch.label==="your current location"?"your location":(lastSearch.label||"the search centre");
+  const from=(lastSearch.label==="your current location"||lastSearch.label==="your pinned spot")?"your location":(lastSearch.label||"the search centre");
   try{
     const url="https://routing.openstreetmap.de/routed-foot/route/v1/foot/"+lastSearch.lon+","+lastSearch.lat+";"+c.lon+","+c.lat+"?overview=full&geometries=geojson";
     const res=await fetch(url,{signal:AbortSignal.timeout(9000)});
@@ -1334,7 +1334,7 @@ function surpriseMe(){
   if(card){card.scrollIntoView({block:"nearest",behavior:"smooth"});card.focus({preventScroll:true})}
 }
 async function shareSearch(){
-  if(!lastSearch||lastSearch.label==="your current location"){status("Search a named area first, then you can share the link.");return}
+  if(!lastSearch||lastSearch.label==="your current location"||lastSearch.label==="your pinned spot"){status("Search a named area first, then you can share the link.");return}
   const params=new URLSearchParams({q:lastSearch.label,r:String(SEARCH_RADIUS_METERS/1000)});
   if(activeIntent)params.set("i",activeIntent);
   const url=location.origin+location.pathname+"#"+params.toString();
@@ -1390,7 +1390,7 @@ $("shareButton").addEventListener("click",shareSearch);
 let pendingPlace=null;
 async function sharePlace(c){
   const p=new URLSearchParams();
-  if(lastSearch&&lastSearch.label&&lastSearch.label!=="your current location")p.set("q",lastSearch.label);else p.set("ll",c.lat.toFixed(5)+","+c.lon.toFixed(5));
+  if(lastSearch&&lastSearch.label&&lastSearch.label!=="your current location"&&lastSearch.label!=="your pinned spot"&&!/^the midpoint between /.test(lastSearch.label))p.set("q",lastSearch.label);else p.set("ll",c.lat.toFixed(5)+","+c.lon.toFixed(5));
   p.set("r",String(SEARCH_RADIUS_METERS/1000));p.set("p",c.id);
   const url=location.origin+location.pathname+"#"+p.toString();
   try{if(navigator.share){await navigator.share({title:c.name+" — Roam",url});return}}catch(e){if(e&&e.name==="AbortError")return}
