@@ -25,6 +25,7 @@ const PHOTON_URL="https://photon.komoot.io/api/";
 const NOMINATIM_TIMEOUT_MS=12000;
 const PHOTON_TIMEOUT_MS=9000;
 let SEARCH_RADIUS_METERS=3500;
+let accuracyCircle=null;
 let lastSearch=null,searchCircle=null;
 const CORE_SERVER_TIMEOUT_S=15;
 const ENRICH_SERVER_TIMEOUT_S=20;
@@ -83,7 +84,7 @@ function snapshotOf(c){const{distance,...rest}=c;return rest}
 const LAST_KEY="roam-last-search-v1";
 /* Privacy: searches made from your device location are never stored, and the search centre itself is not stored
    (it is re-derived from the public café coordinates), so no personal position is kept. */
-function rememberLast(label){if(label==="your current location")return;try{localStorage.setItem(LAST_KEY,JSON.stringify({label,at:Date.now(),places:cafes.slice(0,120).map(p=>{const{distance,...rest}=p;return rest})}))}catch{}}
+function rememberLast(label){if(label==="your current location"||label==="your pinned spot")return;try{localStorage.setItem(LAST_KEY,JSON.stringify({label,at:Date.now(),places:cafes.slice(0,120).map(p=>{const{distance,...rest}=p;return rest})}))}catch{}}
 function offlineBanner(on,text){const b=$("offlineBanner");if(!b)return;b.hidden=!on;if(text)b.textContent=text}
 function loadLastSearch(quiet){
   let last;try{last=JSON.parse(localStorage.getItem(LAST_KEY)||"null")}catch{}
@@ -148,7 +149,7 @@ function gmapsDirections(c){return "https://www.google.com/maps/dir//"+encodeURI
 function areaHint(c){
   if(c.address&&c.address!=="Address not listed")return c.address;
   const l=lastSearch&&lastSearch.label;
-  return l&&!/^(your current location|the shared area|this map area)$/.test(l)?l.split(",")[0]:"";
+  return l&&!/^(your current location|your pinned spot|the shared area|this map area)$/.test(l)?l.split(",")[0]:"";
 }
 /* Google's own search URL shape (…/search/<query>/@lat,lon,zoom): results are ranked near that viewport. */
 function gmapsPlace(c){return "https://www.google.com/maps/search/"+encodeURIComponent([c.name,areaHint(c)].filter(Boolean).join(" ")).replace(/%20/g,"+")+"/@"+c.lat+","+c.lon+",17z"}
@@ -165,7 +166,13 @@ function addressOf(t){return [t["addr:street"],t["addr:suburb"]||t["addr:neighbo
    unexpected elements. */
 function mapElement(e,allowedAmenities){
   const t=e.tags||{};
-  if(!allowedAmenities.includes(t.amenity))return null;
+  const type=t.amenity&&allowedAmenities.includes(t.amenity)?t.amenity:(t.shop&&allowedAmenities.includes("shop:"+t.shop)?"shop:"+t.shop:null);
+  if(!type)return null;
+  /* Defence in depth: only guess "café" for other tags when the name or cuisine says so. */
+  if(["fast_food","bar","pub","ice_cream","shop:bakery"].includes(type)){
+    const nameOk=new RegExp(LIKELY_CAFE_NAME,"i").test(t.name||""),cuisineOk=type!=="shop:bakery"&&/coffee|tea/i.test(t.cuisine||"");
+    if(!nameOk&&!cuisineOk)return null;
+  }
   const lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;
   if(typeof lat!=="number"||typeof lon!=="number"||!Number.isFinite(lat)||!Number.isFinite(lon))return null;
   return{
@@ -173,8 +180,9 @@ function mapElement(e,allowedAmenities){
     name:t.name||t.brand||t.operator||"Unnamed café",
     lat,lon,
     address:addressOf(t),
-    amenity:t.amenity,
-    kind:t.amenity==="restaurant"?"Coffee & food":t.amenity==="coffee_shop"?"Coffee shop":"Café",
+    amenity:t.amenity||type,
+    likely:!(type==="cafe"||type==="coffee_shop"||type==="restaurant"),
+    kind:type==="restaurant"?"Coffee & food":type==="coffee_shop"?"Coffee shop":type==="cafe"?"Café":type==="shop:coffee"||type==="shop:tea"?"Coffee & tea shop":type==="shop:bakery"?"Bakery (café-like name)":"Likely café (mapped as "+type.replace("_"," ")+")",
     cuisine:t.cuisine||"",
     opening:t.opening_hours||"",
     website:safeHttpUrl(t.website||t["contact:website"])||"",
@@ -186,7 +194,15 @@ function mapElement(e,allowedAmenities){
 }
 
 function coreQuery(lat,lon){return `[out:json][timeout:${CORE_SERVER_TIMEOUT_S}];nwr["amenity"~"^(cafe|coffee_shop)$"](around:${SEARCH_RADIUS_METERS},${lat},${lon});out center;`}
-function enrichmentQuery(lat,lon){return `[out:json][timeout:${ENRICH_SERVER_TIMEOUT_S}];nwr["amenity"="restaurant"](around:${SEARCH_RADIUS_METERS},${lat},${lon});out center;`}
+const LIKELY_CAFE_NAME="caf[eé]|coffee|espresso|chiya|roast|brew|bakery|barista";
+function enrichmentQuery(lat,lon){
+  const a=`(around:${SEARCH_RADIUS_METERS},${lat},${lon})`;
+  /* Restaurants (for "Coffee & food"), plus places that are very likely cafés
+     but were mapped under another tag: café-like names or coffee/tea cuisine on
+     fast-food/bar/pub/ice-cream, coffee/tea shops, and bakeries with café-like names. */
+  return `[out:json][timeout:${ENRICH_SERVER_TIMEOUT_S}];(nwr["amenity"="restaurant"]${a};nwr["amenity"~"^(fast_food|bar|pub|ice_cream)$"]["name"~"${LIKELY_CAFE_NAME}",i]${a};nwr["amenity"~"^(fast_food|bar|pub|ice_cream)$"]["cuisine"~"coffee|tea",i]${a};nwr["shop"~"^(coffee|tea)$"]${a};nwr["shop"="bakery"]["name"~"${LIKELY_CAFE_NAME}",i]${a};);out center;`
+}
+const ENRICH_TYPES=["restaurant","fast_food","bar","pub","ice_cream","shop:coffee","shop:tea","shop:bakery"];
 
 function hostOf(endpoint){try{return new URL(endpoint).host}catch{return endpoint}}
 
@@ -334,7 +350,7 @@ function filteredCafes(){
   }
   else if(activeFilter==="cafe")list=list.filter(c=>c.amenity==="cafe");
   else if(activeFilter==="coffee")list=list.filter(c=>c.amenity==="coffee_shop");
-  else if(activeFilter==="restaurant")list=list.filter(c=>c.amenity==="restaurant");
+  else if(activeFilter==="restaurant")list=list.filter(c=>c.amenity!=="cafe"&&c.amenity!=="coffee_shop");
   else if(activeFilter==="open")list=list.filter(c=>Rec&&Rec.openNow(c.tags&&c.tags.opening_hours)===true);
   if(amenFilters.size)list=list.filter(c=>[...amenFilters].every(k=>AMEN[k][1](c.tags||{})));
   const mode=$("sortSelect").value,dist=x=>Number.isFinite(x.distance)?x.distance:1e9;
@@ -545,7 +561,11 @@ function goToMap(){
   const el=document.getElementById("discover");if(!el)return;
   el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
 }
-async function discover(lat,lon,label){
+function foundMessage(label){
+  const n1=cafes.filter(c=>c.distance<=1).length,n5=cafes.filter(c=>c.distance<=0.5).length;
+  return "Found "+cafes.length+" mapped places near "+label+" ("+n5+" within 500 m, "+n1+" within 1 km). Select one to explore."
+}
+async function discover(lat,lon,label,accuracyM){
   if(!Number.isFinite(lat)||!Number.isFinite(lon)){
     status("That area could not be located precisely. Try a more specific place name.");
     return;
@@ -565,9 +585,11 @@ async function discover(lat,lon,label){
   if(map){
     if(userMarker)map.removeLayer(userMarker);
     if(searchCircle)map.removeLayer(searchCircle);
+    if(accuracyCircle){map.removeLayer(accuracyCircle);accuracyCircle=null}
     if(L.circle)searchCircle=L.circle([lat,lon],{radius:SEARCH_RADIUS_METERS,color:"#c9622f",weight:1.5,dashArray:"6 6",fillColor:"#c9622f",fillOpacity:.05,interactive:false}).addTo(map);
     userMarker=L.circleMarker([lat,lon],{radius:7,color:"#fff",weight:3,fillColor:"#df8b60",fillOpacity:1}).bindPopup("Selected search area").addTo(map);
-    map.setView([lat,lon],14);
+    if(L.circle&&accuracyM>25)accuracyCircle=L.circle([lat,lon],{radius:accuracyM,color:"#7a3f22",weight:1,fillColor:"#7a3f22",fillOpacity:.08,interactive:false,className:"accuracy-ring"}).addTo(map);
+    map.setView([lat,lon],accuracyM&&SEARCH_RADIUS_METERS<=2000?15:14);
   }
   try{
     /* Phase 1 — lean core query: cafés and coffee shops. This is the query
@@ -599,14 +621,14 @@ async function discover(lat,lon,label){
     $("sectionTitle").textContent="Cafés near "+label.split(",")[0];
     if(label&&!/^(your current location|the shared area|this map area)$/.test(label))remember(label);
     if(usedFallback){status("Showing "+cafes.length+" cafés from a backup OpenStreetMap service because the main data servers are overloaded or unreachable. The list may be incomplete.");$("resultMeta").textContent="Backup service · up to 40 places · may be incomplete";return}
-    if(cafes.length)status("Found "+cafes.length+" mapped places near "+label+". Select one to explore.");
+    if(cafes.length)status(foundMessage(label));
     else status("No cafés were mapped near "+label+". Try a nearby neighbourhood.");
 
     /* Phase 2 — non-blocking enrichment: restaurants for the "Coffee & food"
        filter. Heavier by nature; failure here degrades honestly and never
        removes the café results. */
     try{
-      const extra=await fetchPlaces(enrichmentQuery(lat,lon),["restaurant"],signal,ENRICH_SERVER_TIMEOUT_S*1000+CLIENT_TIMEOUT_MARGIN_MS);
+      const extra=await fetchPlaces(enrichmentQuery(lat,lon),ENRICH_TYPES,signal,ENRICH_SERVER_TIMEOUT_S*1000+CLIENT_TIMEOUT_MARGIN_MS);
       if(id!==sequence)return;
       const known=new Set(cafes.map(c=>c.id));
       const additions=extra.filter(c=>!known.has(c.id)).map(c=>({...c,distance:distanceKm([lat,lon],[c.lat,c.lon])}));
@@ -616,7 +638,7 @@ async function discover(lat,lon,label){
         renderMarkers(false);
         renderList();
         status(hadCafes
-          ?"Found "+cafes.length+" mapped places near "+label+". Select one to explore."
+          ?foundMessage(label)
           :"No cafés were mapped near "+label+", but "+additions.length+" coffee-and-food places are. Try a nearby neighbourhood for cafés.");
       }
     }catch(e){
@@ -640,21 +662,41 @@ async function discover(lat,lon,label){
   }
 }
 
+/* Precise location: ask for the device's best fix (GPS where available) and
+   keep listening for a few seconds, using the most accurate reading. Wi-Fi/IP
+   fixes can be kilometres off, so the reported accuracy is shown honestly. */
+const GOOD_ACCURACY_M=40,POOR_ACCURACY_M=300,LOCATE_WINDOW_MS=12000;
+function accuracyText(m){return m<1000?"±"+Math.round(m)+" m":"±"+(m/1000).toFixed(1)+" km"}
 function locateUser(){
   if(!window.isSecureContext){status("Location requires HTTPS. Open the published Roam website.");return}
   if(!navigator.geolocation){status("This browser does not support location. Search for your neighbourhood instead.");return}
   const button=$("locateButton"),old=button.innerHTML;
   button.disabled=true;
   button.textContent="Finding you…";
-  status("Requesting location permission. If prompted, choose Allow.");
-  navigator.geolocation.getCurrentPosition(({coords})=>{
-    button.disabled=false;
-    button.innerHTML=old;
-    toast("Location found. Searching nearby…");
-    discover(coords.latitude,coords.longitude,"your current location");
-  },err=>{
-    button.disabled=false;
-    button.innerHTML=old;
+  status("Requesting location permission. If prompted, choose Allow. Reading your most accurate position…");
+  let best=null,watchId=null,finished=false,timer=null;
+  const finish=()=>{
+    if(finished)return;finished=true;
+    if(watchId!==null)navigator.geolocation.clearWatch(watchId);
+    clearTimeout(timer);
+    button.disabled=false;button.innerHTML=old;
+    if(!best)return;
+    const acc=best.accuracy,rough=acc>POOR_ACCURACY_M;
+    toast("Location found ("+accuracyText(acc)+"). Searching nearby…");
+    Promise.resolve(discover(best.latitude,best.longitude,"your current location",acc)).then(()=>{
+      const note=rough
+        ?" Your device only located you to "+accuracyText(acc)+" (probably Wi-Fi or network based), so this may be off. Use “Pin my exact spot” and click your real position on the map for precise results."
+        :" Location accuracy "+accuracyText(acc)+".";
+      const el=$("statusMessage");if(el)el.textContent=(el.textContent||"")+note;
+    });
+  };
+  const fail=err=>{
+    if(finished)return;
+    if(best){finish();return}
+    finished=true;
+    if(watchId!==null)navigator.geolocation.clearWatch(watchId);
+    clearTimeout(timer);
+    button.disabled=false;button.innerHTML=old;
     const messages={
       1:"Location is blocked for this website. Open your browser’s site settings, allow Location for this site, reload, then try again.",
       2:"Your device could not determine your location. Check device location services, or search an area.",
@@ -662,8 +704,30 @@ function locateUser(){
     };
     status(messages[err.code]||"Location is unavailable. Search for an area instead.");
     toast(err.code===1?"Location is blocked for this site. Allow it in your browser settings, or search an area.":"Couldn’t get your location. Try searching an area instead.","error");
-  },{enableHighAccuracy:false,timeout:20000,maximumAge:300000});
+  };
+  watchId=navigator.geolocation.watchPosition(({coords})=>{
+    if(finished)return;
+    if(!best||coords.accuracy<best.accuracy)best={latitude:coords.latitude,longitude:coords.longitude,accuracy:coords.accuracy};
+    if(best.accuracy<=GOOD_ACCURACY_M)finish();
+  },fail,{enableHighAccuracy:true,timeout:LOCATE_WINDOW_MS,maximumAge:0});
+  timer=setTimeout(()=>{if(best)finish();else fail({code:3})},LOCATE_WINDOW_MS+500);
 }
+
+/* Pin my exact spot: one click on the map sets the search centre. */
+let pickHandler=null;
+function togglePickSpot(force){
+  const btn=$("pickSpot");if(!btn||!map)return;
+  const on=typeof force==="boolean"?force:btn.getAttribute("aria-pressed")!=="true";
+  btn.setAttribute("aria-pressed",String(on));
+  btn.textContent=on?"Click your spot on the map…":"⌖ Pin my exact spot";
+  $("map").classList.toggle("picking",on);
+  if(on){
+    status("Click your exact position on the map (zoom in first for street-level precision).");
+    pickHandler=e=>{togglePickSpot(false);discover(e.latlng.lat,e.latlng.lng,"your pinned spot")};
+    map.once("click",pickHandler);
+  }else if(pickHandler){map.off("click",pickHandler);pickHandler=null}
+}
+$("pickSpot").addEventListener("click",()=>{if(!map){status("The map is still loading. Try again in a moment.");return}togglePickSpot()});
 
 /* Geocoding ------------------------------------------------------------- */
 

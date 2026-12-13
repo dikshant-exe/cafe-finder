@@ -268,3 +268,9 @@ kbd{font:600 12px/1 'IBM Plex Mono',ui-monospace,monospace;background:#f6e4c4;bo
 @media print{body.printing>*:not(#printArea){display:none!important}body.printing #printArea{display:block;font-family:Georgia,serif;color:#000;padding:24px}body.printing #printArea li{margin:0 0 14px}}
 
 .sheet-route .btn{margin:2px 0 8px}
+
+.pick-spot{position:absolute;z-index:650;top:12px;right:12px;border:1px solid var(--line,#e6d5c0);background:#fffaf2;color:#4a2713;border-radius:99px;padding:8px 14px;font:700 12px 'Instrument Sans',system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(74,39,19,.15)}
+.pick-spot[aria-pressed="true"]{background:#7a3f22;color:#fff;border-color:#7a3f22}
+.pick-spot:focus-visible{outline:2px solid var(--orange,#c9622f);outline-offset:2px}
+#map.picking{cursor:crosshair}
+.accuracy-ring{pointer-events:none}
