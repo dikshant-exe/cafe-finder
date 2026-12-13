@@ -62,6 +62,15 @@ const VISITED_KEY="roam-visited-v1",NOTES_KEY="roam-notes-v1";
 const visitedPlaces=new Map();let notes={};
 try{const r=JSON.parse(localStorage.getItem(VISITED_KEY)||"[]");if(Array.isArray(r))r.forEach(p=>{if(p&&typeof p.id==="string"&&typeof p.name==="string"&&Number.isFinite(p.lat)&&Number.isFinite(p.lon))visitedPlaces.set(p.id,p)})}catch{}
 try{const r=JSON.parse(localStorage.getItem(NOTES_KEY)||"{}");if(r&&typeof r==="object"&&!Array.isArray(r))Object.keys(r).forEach(k=>{if(typeof r[k]==="string")notes[k]=r[k].slice(0,500)})}catch{}
+/* ---- Places you add yourself: stored only in this browser ---- */
+const MINE_KEY="roam-mine-v1";
+const minePlaces=new Map();
+try{const r=JSON.parse(localStorage.getItem(MINE_KEY)||"[]");if(Array.isArray(r))r.forEach(p=>{if(p&&typeof p.id==="string"&&p.id.startsWith("mine-")&&typeof p.name==="string"&&Number.isFinite(p.lat)&&Number.isFinite(p.lon))minePlaces.set(p.id,p)})}catch{}
+function withMine(list,lat,lon){
+  const have=new Set(list.map(c=>c.id)),out=[...list];
+  minePlaces.forEach(p=>{const d=distanceKm([lat,lon],[p.lat,p.lon]);if(d*1000<=SEARCH_RADIUS_METERS&&!have.has(p.id))out.push({...p,distance:d})});
+  return out;
+}
 const amenFilters=new Set();
 function persist(key,val){try{localStorage.setItem(key,JSON.stringify(val));return true}catch{status("Could not save: browser storage is blocked.");return false}}
 function toggleVisited(c){
@@ -464,6 +473,16 @@ function renderStats(){
   el.hidden=false;
   el.innerHTML=`<span class="stat"><b>${cafes.length}</b> mapped</span>`+items.map(([v,l])=>`<span class="stat"><b>${v}</b> ${l}</span>`).join("")+weatherHtml()+`<span class="stat passport-stat"><b>${visitedPlaces.size}</b> in your passport</span><span class="stat-note">Counts only what OpenStreetMap lists.</span>`;
 }
+function coverageHtml(){
+  if(!lastSearch||activeFilter!=="all"||!cafes.length)return"";
+  const real=cafes.filter(c=>!c.mine&&Number.isFinite(c.distance));
+  if(!real.length)return"";
+  const nearest=Math.min(...real.map(c=>c.distance));
+  if(nearest<0.75||cafes.some(c=>c.mine&&c.distance<0.75))return"";
+  const dist=nearest<1?Math.round(nearest*1000)+" m":nearest.toFixed(1)+" km";
+  const osm="https://www.openstreetmap.org/note/new#map=18/"+lastSearch.lat.toFixed(5)+"/"+lastSearch.lon.toFixed(5);
+  return`<div class="coverage-note">The closest café OpenStreetMap knows about is <b>${dist}</b> from here. If there’s one nearer, it probably isn’t mapped yet. <button type="button" id="coverageAdd">Add it for yourself</button> or <a href="${osm}" target="_blank" rel="noopener noreferrer">tell OpenStreetMap ↗</a>.</div>`
+}
 function pickHtml(list){
   if(!activeIntent||!Rec)return"";
   const ranked=list.map(c=>({c,m:matchOf(c)})).filter(o=>o.m&&o.m.enoughData&&o.m.percent>0).sort((a,b)=>b.m.percent-a.m.percent||(a.c.distance||0)-(b.c.distance||0));
@@ -494,7 +513,7 @@ function renderList(){
     $("cafeList").innerHTML=emptyHtml;
     return;
   }
-  $("cafeList").innerHTML=pickHtml(list)+list.map(cardHtml).join("");
+  $("cafeList").innerHTML=coverageHtml()+pickHtml(list)+list.map(cardHtml).join("");
   const pickBtn=document.querySelector("[data-pick]");if(pickBtn)pickBtn.addEventListener("click",()=>selectCafe(pickBtn.dataset.pick,true));
   document.querySelectorAll(".cafe-card").forEach(card=>{
     const activate=()=>selectCafe(card.dataset.id,true);
@@ -610,7 +629,7 @@ async function discover(lat,lon,label,accuracyM){
       core=fallback;usedFallback=true;
     }
     if(id!==sequence)return;
-    cafes=core.map(c=>({...c,distance:distanceKm([lat,lon],[c.lat,c.lon])}));
+    cafes=withMine(core.map(c=>({...c,distance:distanceKm([lat,lon],[c.lat,c.lon])})),lat,lon);
     rememberLast(label);
     loadWeather(lat,lon);
     hasSearched=true;
@@ -713,6 +732,48 @@ function locateUser(){
   timer=setTimeout(()=>{if(best)finish();else fail({code:3})},LOCATE_WINDOW_MS+500);
 }
 
+/* Add a café you know: click its spot on the map, name it, keep it in this browser. */
+let pendingMine=null;
+function startAddPlace(){
+  if(!map){status("The map is still loading. Try again in a moment.");return}
+  togglePickSpot(false);
+  const btn=$("addPlaceBtn");btn.setAttribute("aria-pressed","true");btn.textContent="Click the café’s spot…";
+  $("map").classList.add("picking");
+  goToMap();
+  status("Click the café’s exact spot on the map (zoom in first for precision).");
+  pickHandler=e=>{
+    pickHandler=null;btn.setAttribute("aria-pressed","false");btn.textContent="＋ Add a café I know";$("map").classList.remove("picking");
+    pendingMine={lat:e.latlng.lat,lon:e.latlng.lng};
+    $("addName").value="";$("addNote").value="";
+    $("addOsm").href="https://www.openstreetmap.org/note/new#map="+"19/"+pendingMine.lat.toFixed(5)+"/"+pendingMine.lon.toFixed(5);
+    const d=$("addDialog");if(d.showModal)d.showModal();else d.setAttribute("open","");
+    setTimeout(()=>$("addName").focus(),0);
+  };
+  map.once("click",pickHandler);
+}
+$("addPlaceBtn").addEventListener("click",()=>{if($("addPlaceBtn").getAttribute("aria-pressed")==="true"){if(pickHandler)map.off("click",pickHandler);pickHandler=null;$("addPlaceBtn").setAttribute("aria-pressed","false");$("addPlaceBtn").textContent="＋ Add a café I know";$("map").classList.remove("picking");return}startAddPlace()});
+function closeAdd(){const d=$("addDialog");if(d.close)d.close();else d.removeAttribute("open")}
+$("addClose").addEventListener("click",closeAdd);
+$("addForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const name=$("addName").value.trim().slice(0,80);
+  if(!name||!pendingMine)return;
+  const id="mine-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  const place={id,name,lat:pendingMine.lat,lon:pendingMine.lon,address:$("addNote").value.trim().slice(0,120)||"Added by you",amenity:"cafe",likely:false,mine:true,kind:"Added by you",cuisine:"",opening:"",website:"",phone:"",outdoor:"",wheelchair:"",tags:{name}};
+  minePlaces.set(id,place);persist(MINE_KEY,[...minePlaces.values()]);
+  const d=lastSearch?distanceKm([lastSearch.lat,lastSearch.lon],[place.lat,place.lon]):NaN;
+  cafes.push({...place,distance:d});pendingMine=null;closeAdd();
+  renderMarkers(false);renderList();
+  toast("“"+name+"” added to your places (kept in this browser).");
+});
+document.addEventListener("click",e=>{
+  if(e.target.closest("#coverageAdd")){startAddPlace();return}
+  if(e.target.closest("#sheetRemoveMine")&&sheetId&&minePlaces.has(sheetId)){
+    const id=sheetId;minePlaces.delete(id);persist(MINE_KEY,[...minePlaces.values()]);saved.delete(id);savedPlaces.delete(id);
+    cafes=cafes.filter(c=>c.id!==id);closeSheet();renderMarkers(false);renderList();toast("Removed from your places.");
+  }
+});
+
 /* Pin my exact spot: one click on the map sets the search centre. */
 let pickHandler=null;
 function togglePickSpot(force){
@@ -722,6 +783,7 @@ function togglePickSpot(force){
   btn.textContent=on?"Click your spot on the map…":"⌖ Pin my exact spot";
   $("map").classList.toggle("picking",on);
   if(on){
+    if(pickHandler){map.off("click",pickHandler);pickHandler=null;const ab=$("addPlaceBtn");ab.setAttribute("aria-pressed","false");ab.textContent="＋ Add a café I know"}
     status("Click your exact position on the map (zoom in first for street-level precision).");
     pickHandler=e=>{togglePickSpot(false);discover(e.latlng.lat,e.latlng.lng,"your pinned spot")};
     map.once("click",pickHandler);
@@ -952,6 +1014,7 @@ function sheetHtml(c){
     ${row("Online",links)}
   </dl>
   ${similarHtml(c)}
+  ${c.mine?`<section><h4>Your place</h4><p class="match-note">Added by you. Stored only in this browser.</p><button type="button" class="btn ghost" id="sheetRemoveMine">Remove from my places</button></section>`:""}
   <section class="sheet-notes"><h4>Your passport &amp; notes</h4><button type="button" class="btn ghost" id="sheetVisited" aria-pressed="${visitedPlaces.has(c.id)}">${visitedPlaces.has(c.id)?"✓ Been here"+(visitedPlaces.get(c.id).visitedOn?" · "+escapeHtml(visitedPlaces.get(c.id).visitedOn):""):"Stamp: I’ve been here"}</button><label class="note-label" for="sheetNote">Private note (stays in this browser)</label><textarea id="sheetNote" maxlength="500" rows="3" placeholder="Best seat, what to order, who you went with…">${escapeHtml(notes[c.id]||"")}</textarea></section>
   <section class="sheet-route"><h4>Walking route</h4><button type="button" class="btn ghost" id="sheetRoute">Show walking route on the map</button><p id="routeResult" class="match-note" aria-live="polite"></p></section>
   <section class="sheet-google"><h4>Ratings &amp; reviews</h4><div id="googleSlot"><button type="button" class="btn ghost" id="sheetGoogle">Show Google rating &amp; reviews here</button><p class="match-note">Roam has no reviews of its own. This loads Google Maps inside the page, and Google will see your IP address once you press it. It may not find every café.</p></div></section>

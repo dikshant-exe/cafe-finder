@@ -274,3 +274,8 @@ kbd{font:600 12px/1 'IBM Plex Mono',ui-monospace,monospace;background:#f6e4c4;bo
 .pick-spot:focus-visible{outline:2px solid var(--orange,#c9622f);outline-offset:2px}
 #map.picking{cursor:crosshair}
 .accuracy-ring{pointer-events:none}
+
+.pick-spot.add-place{right:auto;left:12px}
+.coverage-note{margin:0 0 10px;padding:11px 13px;border:1px solid #e6d5c0;background:#fff6e8;border-radius:12px;font-size:13px;line-height:1.5;color:#4a2713}
+.coverage-note button,.coverage-note a{font:inherit;font-weight:700;color:#7a3f22;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+.mine-badge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:#e8a33d;color:#3a2210;font-size:11px;font-weight:700}
