@@ -38,8 +38,9 @@ let extra = [
 const browser = await chromium.launch({ headless: true });
 let failed = false;
 const bodies = [];
-async function open(geo) {
+async function open(geo, home) {
   const ctx = await browser.newContext();
+  if (home) await ctx.addInitScript((h) => localStorage.setItem("roam-home-v1", JSON.stringify(h)), home);
   await ctx.addInitScript((g) => {
     window.__roamAllowSW = false;
     const real = navigator.geolocation;
@@ -115,6 +116,19 @@ try {
   await page.waitForFunction(() => document.activeElement && document.activeElement.id === "placeInput");
   await ctx.close();
 
+  // 2b. A saved home spot replaces a rough device fix, and says so.
+  ({ ctx, page, errors } = await open([{ lat: 27.74, lon: 85.30, acc: 4000 }], { lat: 27.7172, lon: 85.3240 }));
+  await page.locator("#locateButton").click();
+  await page.locator(".cafe-card").first().waitFor();
+  await page.waitForFunction(() => /saved home spot/.test(document.getElementById("statusMessage").textContent), null, { timeout: 20000 });
+  await page.locator(".search-info summary").click();
+  assert.match(await page.locator(".search-info").innerText(), /27\.7172/);
+  assert.match(await page.locator(".home-note").innerText(), /saved home spot/);
+  assert.equal(await page.locator(".loc-warning").count(), 0, "no wrong-location warning when home is used");
+  await page.locator("#forgetHome").click();
+  assert.equal(await page.evaluate(() => localStorage.getItem("roam-home-v1")), null);
+  await ctx.close();
+
   // 3. Pin my exact spot (needs real Leaflet for map clicks).
   if (!process.env.ROAM_STUB_LEAFLET) {
     ({ ctx, page, errors } = await open([{ lat: 27.7172, lon: 85.3240, acc: 20 }]));
@@ -128,6 +142,8 @@ try {
     assert.equal(await page.locator("#pickSpot").getAttribute("aria-pressed"), "false");
     const ls = await page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
     assert.doesNotMatch(ls, /pinned spot/, "a pinned spot is never stored");
+    await page.locator("#saveHome").click();
+    assert.match(await page.evaluate(() => localStorage.getItem("roam-home-v1")), /"lat":/);
     assert.deepEqual(errors, []);
     await ctx.close();
   }
