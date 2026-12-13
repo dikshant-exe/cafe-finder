@@ -40,6 +40,7 @@ jobs:
           node --check tests/browser-features.mjs
           node --check tests/offline.mjs
           node --check tests/precise-location.mjs
+          node --check tests/journal.mjs
           node --check sw.js
       - name: Unit and security tests
         run: node --test tests/recommend.test.mjs tests/security.test.mjs
@@ -89,6 +90,8 @@ jobs:
         run: node tests/offline.mjs
       - name: Precise-location tests
         run: node tests/precise-location.mjs
+      - name: Journal, focus, meet and backup tests
+        run: node tests/journal.mjs
       - name: Assemble the site exactly as it will be published (local map libraries)
         run: node scripts/assemble-site.mjs _site
       - name: Feature tests against the published build
@@ -99,6 +102,8 @@ jobs:
         run: ROAM_ROOT=_site node tests/offline.mjs
       - name: Precise-location tests (published build)
         run: ROAM_ROOT=_site node tests/precise-location.mjs
+      - name: Journal tests (published build)
+        run: ROAM_ROOT=_site node tests/journal.mjs
 
   deploy:
     if: github.event_name != 'pull_request'

@@ -774,6 +774,160 @@ document.addEventListener("click",e=>{
   }
 });
 
+
+/* ===================== Coffee journal, focus timer, meet in the middle, backup ===================== */
+const JOURNAL_KEY="roam-journal-v1",FOCUS_KEY="roam-focus-v1",CURRENCY_KEY="roam-currency-v1";
+let journal=[],focusLog=[],currency="Rs";
+try{const r=JSON.parse(localStorage.getItem(JOURNAL_KEY)||"[]");if(Array.isArray(r))journal=r.filter(x=>x&&typeof x.id==="string"&&typeof x.name==="string"&&typeof x.date==="string"&&Number.isFinite(x.lat)&&Number.isFinite(x.lon)).slice(-1000)}catch{}
+try{const r=JSON.parse(localStorage.getItem(FOCUS_KEY)||"[]");if(Array.isArray(r))focusLog=r.filter(x=>x&&Number.isFinite(x.minutes)&&typeof x.date==="string").slice(-500)}catch{}
+try{const r=JSON.parse(localStorage.getItem(CURRENCY_KEY)||'"Rs"');if(typeof r==="string"&&r.trim())currency=r.trim().slice(0,6)}catch{}
+const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const money=n=>currency+" "+(Math.round(n*100)/100).toLocaleString(undefined,{maximumFractionDigits:2});
+
+function journalHereHtml(c){
+  const mine=journal.filter(j=>j.placeId===c.id);
+  if(!mine.length)return'<p class="sheet-empty">No visits logged here yet.</p>';
+  const last=mine[mine.length-1];
+  return'<p>You have logged <b>'+mine.length+'</b> visit'+(mine.length===1?"":"s")+' here. Last: '+escapeHtml(last.date)+(last.drink?" · "+escapeHtml(last.drink):"")+'.</p>';
+}
+function logVisit(c){
+  const drink=$("jDrink").value.trim().slice(0,60),priceRaw=$("jPrice").value.trim(),rating=parseInt($("jRating").value,10)||0;
+  const price=priceRaw===""?null:Math.max(0,Math.min(100000,parseFloat(priceRaw)));
+  if(price!==null&&!Number.isFinite(price)){toast("Enter the price as a number.","error");return}
+  journal.push({id:"j-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),placeId:c.id,name:c.name,lat:c.lat,lon:c.lon,date:todayStr(),drink,price,rating});
+  journal=journal.slice(-1000);
+  persist(JOURNAL_KEY,journal);
+  if(!visitedPlaces.has(c.id))toggleVisited(c);else refreshSheet();
+  toast("Visit logged in your coffee journal.");
+}
+function journalStats(){
+  const places=new Set(journal.map(j=>j.placeId)),prices=journal.filter(j=>j.price!==null),ratings=journal.filter(j=>j.rating>0);
+  const month=todayStr().slice(0,7),monthSpend=prices.filter(j=>j.date.startsWith(month)).reduce((a,j)=>a+j.price,0);
+  const total=prices.reduce((a,j)=>a+j.price,0),focusMin=focusLog.reduce((a,f)=>a+f.minutes,0);
+  const byPlace={};journal.forEach(j=>{byPlace[j.name]=(byPlace[j.name]||0)+1});
+  const fav=Object.entries(byPlace).sort((a,b)=>b[1]-a[1])[0];
+  return{visits:journal.length,places:places.size,total,avg:prices.length?total/prices.length:null,monthSpend,avgRating:ratings.length?ratings.reduce((a,j)=>a+j.rating,0)/ratings.length:null,focusMin,fav:fav&&fav[1]>1?fav[0]+" ("+fav[1]+" visits)":null,pricedCount:prices.length};
+}
+const BADGES=[["First sip","Log 1 visit",st=>st.visits>=1],["Regular","Log 5 visits",st=>st.visits>=5],["Explorer","Visit 5 different places",st=>st.places>=5],["Century","Log 25 visits",st=>st.visits>=25],["Deep work","Focus for 60 minutes in total",st=>st.focusMin>=60]];
+function renderJournal(){
+  const st=journalStats();
+  const stat=(v,l)=>`<div class="j-stat"><b>${escapeHtml(String(v))}</b><span>${escapeHtml(l)}</span></div>`;
+  const rows=[...journal].reverse().slice(0,200).map(j=>`<tr><td>${escapeHtml(j.date)}</td><td>${escapeHtml(j.name)}</td><td>${escapeHtml(j.drink||"—")}</td><td>${j.price===null?"—":escapeHtml(money(j.price))}</td><td>${j.rating?"★".repeat(j.rating):"—"}</td><td><button type="button" data-jdel="${escapeHtml(j.id)}" aria-label="Delete this entry">Delete</button></td></tr>`).join("");
+  $("jBody").innerHTML=`<div class="j-stats">${stat(st.visits,"visits logged")}${stat(st.places,"different places")}${stat(st.pricedCount?money(st.total):"—","spent in total")}${stat(st.avg===null?"—":money(st.avg),"average per priced visit")}${stat(money(st.monthSpend),"spent this month")}${stat(st.avgRating===null?"—":st.avgRating.toFixed(1)+" / 5","your average rating")}${stat(st.focusMin+" min","focus time")}${stat(st.fav||"—","most visited")}</div>
+  <div class="j-badges" aria-label="Badges">${BADGES.map(b=>b[2](st)?`<span class="j-badge">✓ ${b[0]}</span>`:`<span class="j-badge locked" title="${escapeHtml(b[1])}">${b[0]} · ${escapeHtml(b[1])}</span>`).join("")}</div>
+  ${journal.length?`<div class="j-wrap"><table class="j-table"><thead><tr><th>Date</th><th>Place</th><th>Drink</th><th>Price</th><th>Rating</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="empty-results">Nothing logged yet. Open any place and use “Log this visit”.</p>'}`;
+  $("jBody").querySelectorAll("[data-jdel]").forEach(b=>b.addEventListener("click",()=>{journal=journal.filter(j=>j.id!==b.dataset.jdel);persist(JOURNAL_KEY,journal);renderJournal();refreshSheet()}));
+}
+function openDialog(id){const d=$(id);if(d.showModal){if(!d.open)d.showModal()}else d.setAttribute("open","")}
+function closeDialog(id){const d=$(id);if(d.close)d.close();else d.removeAttribute("open")}
+$("openJournal").addEventListener("click",()=>{$("jCurrency").value=currency;renderJournal();openDialog("journalDialog");const m=document.querySelector(".more-menu");if(m)m.open=false});
+$("jClose").addEventListener("click",()=>closeDialog("journalDialog"));
+$("jCurrency").addEventListener("change",e=>{currency=e.target.value.trim().slice(0,6)||"Rs";persist(CURRENCY_KEY,currency);renderJournal()});
+$("jCsv").addEventListener("click",()=>{
+  if(!journal.length){toast("Nothing to export yet.","error");return}
+  const rows=[["Date","Place","Drink","Price ("+currency+")","Rating (1-5)"],...journal.map(j=>[j.date,j.name,j.drink,j.price===null?"":j.price,j.rating||""])];
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download="roam-coffee-journal.csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+});
+
+/* ---- Focus timer: counts down from a wall-clock end time, so tab throttling cannot drift it ---- */
+let focusEnd=0,focusMinutes=25,focusTick=null,focusPlaceName="",baseTitle=document.title;
+const fmtClock=ms=>{const t=Math.max(0,Math.ceil(ms/1000)),m=Math.floor(t/60),s=t%60;return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")};
+function openFocus(placeName){
+  focusPlaceName=placeName||focusPlaceName||"";
+  $("fPlace").textContent=focusPlaceName?"Work session at "+focusPlaceName+". The timer runs while this tab stays open.":"A work session for your café visit. The timer runs while this tab stays open.";
+  if(!focusEnd)$("fClock").textContent=fmtClock(focusMinutes*60000);
+  const total=focusLog.reduce((a,f)=>a+f.minutes,0);
+  $("fLog").textContent=focusLog.length?"Logged so far: "+focusLog.length+" session"+(focusLog.length===1?"":"s")+", "+total+" minutes in total.":"No sessions logged yet.";
+  openDialog("focusDialog");const m=document.querySelector(".more-menu");if(m)m.open=false;
+}
+function focusRender(){
+  const left=focusEnd-Date.now();
+  if(left<=0){finishFocus(true);return}
+  $("fClock").textContent=fmtClock(left);document.title="⏱ "+fmtClock(left)+" · "+baseTitle;
+  const chip=$("focusChip");chip.hidden=false;chip.textContent="⏱ "+fmtClock(left);
+}
+function logFocus(minutes){
+  if(minutes<1)return;
+  focusLog.push({date:todayStr(),minutes,place:focusPlaceName||""});focusLog=focusLog.slice(-500);persist(FOCUS_KEY,focusLog);
+}
+function beep(){try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const ctx=new A(),o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=660;g.gain.value=.15;o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.4)}catch{}}
+function finishFocus(completed){
+  clearInterval(focusTick);focusTick=null;
+  const elapsed=completed?focusMinutes:Math.floor((focusMinutes*60000-Math.max(0,focusEnd-Date.now()))/60000);
+  focusEnd=0;document.title=baseTitle;$("focusChip").hidden=true;
+  $("fStart").disabled=false;$("fStop").disabled=true;
+  logFocus(elapsed);
+  $("fClock").textContent=fmtClock(focusMinutes*60000);
+  $("fLog").textContent=(completed?"Session complete. ":"Stopped. ")+(elapsed>=1?elapsed+" minute"+(elapsed===1?"":"s")+" logged.":"Under a minute, so nothing was logged.");
+  if(completed){beep();toast("Focus session complete: "+focusMinutes+" minutes.")}
+}
+document.querySelectorAll("#fPresets [data-min]").forEach(b=>b.addEventListener("click",()=>{if(focusEnd)return;focusMinutes=parseInt(b.dataset.min,10);$("fCustom").value=String(focusMinutes);$("fClock").textContent=fmtClock(focusMinutes*60000)}));
+$("fCustom").addEventListener("input",e=>{if(focusEnd)return;const v=Math.max(1,Math.min(240,parseInt(e.target.value,10)||0));if(v){focusMinutes=v;$("fClock").textContent=fmtClock(v*60000)}});
+$("fStart").addEventListener("click",()=>{
+  if(focusEnd)return;
+  focusEnd=Date.now()+focusMinutes*60000;$("fStart").disabled=true;$("fStop").disabled=false;
+  focusTick=setInterval(focusRender,500);focusRender();
+});
+$("fStop").addEventListener("click",()=>{if(focusEnd)finishFocus(false)});
+$("fClose").addEventListener("click",()=>closeDialog("focusDialog"));
+$("openFocus").addEventListener("click",()=>openFocus(""));
+$("focusChip").addEventListener("click",()=>openFocus(focusPlaceName));
+
+/* ---- Meet in the middle ---- */
+function midpoint(a,b){
+  const r=Math.PI/180,l1=a.lat*r,l2=b.lat*r,dl=(b.lon-a.lon)*r;
+  const bx=Math.cos(l2)*Math.cos(dl),by=Math.cos(l2)*Math.sin(dl);
+  const lat=Math.atan2(Math.sin(l1)+Math.sin(l2),Math.sqrt((Math.cos(l1)+bx)**2+by**2));
+  const lon=a.lon*r+Math.atan2(by,Math.cos(l1)+bx);
+  return{lat:lat/r,lon:((lon/r+540)%360)-180};
+}
+$("meetButton").addEventListener("click",()=>{$("mResult").hidden=true;openDialog("meetDialog");setTimeout(()=>$("mA").focus(),0)});
+$("mClose").addEventListener("click",()=>closeDialog("meetDialog"));
+$("meetForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const qa=$("mA").value.trim(),qb=$("mB").value.trim(),out=$("mResult"),go=$("mGo");
+  if(!qa||!qb)return;
+  go.disabled=true;out.hidden=false;out.textContent="Looking up both places…";
+  try{
+    const ctl=new AbortController(),[ra,rb]=await Promise.all([geocodeArea(qa,ctl.signal),geocodeArea(qb,ctl.signal)]);
+    if(!ra.found||!rb.found){out.textContent=(!ra.found&&!rb.found?"Neither place":!ra.found?"Place A":"Place B")+" could not be found"+((ra.error||rb.error)?" (the lookup service didn’t respond)":"")+". Check the spelling or add the city name.";return}
+    const m=midpoint(ra,rb),dAB=distanceKm([ra.lat,ra.lon],[rb.lat,rb.lon]);
+    closeDialog("meetDialog");
+    const short=l=>String(l).split(",")[0];
+    await discover(m.lat,m.lon,"the midpoint between "+short(ra.label)+" and "+short(rb.label));
+    const el=$("statusMessage");
+    if(el)el.textContent=(el.textContent||"")+" You are "+dAB.toFixed(1)+" km apart in a straight line, so each of you is about "+(dAB/2).toFixed(1)+" km from the centre."+(dAB/2>SEARCH_RADIUS_METERS/1000?" That is beyond the current search radius, so raise it for places nearer each of you.":"");
+  }catch(err){
+    out.textContent="Lookup failed. Check your connection and try again."
+  }finally{go.disabled=false}
+});
+
+/* ---- Back up and restore everything stored in this browser ---- */
+const BACKUP_KEYS=["roam-saved-cafes","roam-saved-places-v2","roam-visited-v1","roam-notes-v1","roam-mine-v1","roam-journal-v1","roam-focus-v1","roam-currency-v1","roam-recent-searches"];
+$("backupData").addEventListener("click",()=>{
+  const data={};BACKUP_KEYS.forEach(k=>{try{const v=localStorage.getItem(k);if(v!==null)data[k]=v}catch{}});
+  if(!Object.keys(data).length){toast("Nothing to back up yet.","error");return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({app:"roam",version:1,exported:new Date().toISOString(),data})],{type:"application/json"}));a.download="roam-backup-"+todayStr()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  toast("Backup downloaded. Keep it somewhere safe.");
+});
+$("restoreData").addEventListener("click",()=>$("restoreFile").click());
+$("restoreFile").addEventListener("change",async e=>{
+  const f=e.target.files&&e.target.files[0];e.target.value="";
+  if(!f)return;
+  if(f.size>2*1024*1024){toast("That file is too large to be a Roam backup.","error");return}
+  try{
+    const obj=JSON.parse(await f.text());
+    if(!obj||obj.app!=="roam"||obj.version!==1||!obj.data||typeof obj.data!=="object")throw new Error("not a backup");
+    const keys=Object.keys(obj.data).filter(k=>BACKUP_KEYS.includes(k));
+    for(const k of keys){if(typeof obj.data[k]!=="string")throw new Error("bad value");JSON.parse(obj.data[k])}
+    if(!keys.length)throw new Error("empty");
+    if(!window.confirm("Restore "+keys.length+" kind"+(keys.length===1?"":"s")+" of saved data from this backup? It replaces the matching data in this browser."))return;
+    keys.forEach(k=>localStorage.setItem(k,obj.data[k]));
+    toast("Backup restored. Reloading…");
+    setTimeout(()=>location.reload(),900);
+  }catch{toast("That file isn’t a valid Roam backup.","error")}
+});
+
 /* Pin my exact spot: one click on the map sets the search centre. */
 let pickHandler=null;
 function togglePickSpot(force){
@@ -1016,6 +1170,7 @@ function sheetHtml(c){
   ${similarHtml(c)}
   ${c.mine?`<section><h4>Your place</h4><p class="match-note">Added by you. Stored only in this browser.</p><button type="button" class="btn ghost" id="sheetRemoveMine">Remove from my places</button></section>`:""}
   <section class="sheet-notes"><h4>Your passport &amp; notes</h4><button type="button" class="btn ghost" id="sheetVisited" aria-pressed="${visitedPlaces.has(c.id)}">${visitedPlaces.has(c.id)?"✓ Been here"+(visitedPlaces.get(c.id).visitedOn?" · "+escapeHtml(visitedPlaces.get(c.id).visitedOn):""):"Stamp: I’ve been here"}</button><label class="note-label" for="sheetNote">Private note (stays in this browser)</label><textarea id="sheetNote" maxlength="500" rows="3" placeholder="Best seat, what to order, who you went with…">${escapeHtml(notes[c.id]||"")}</textarea></section>
+  <section class="sheet-journal"><h4>Coffee journal</h4>${journalHereHtml(c)}<form id="jForm" autocomplete="off"><input id="jDrink" maxlength="60" placeholder="What did you have?" aria-label="What did you have?"><input id="jPrice" type="number" min="0" max="100000" step="any" placeholder="Price (${escapeHtml(currency)})" aria-label="Price"><select id="jRating" aria-label="Your rating"><option value="0">Rating</option><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select><button type="submit" class="btn ghost">Log this visit</button><button type="button" class="btn ghost" id="sheetFocus">Start a focus session</button></form><p class="match-note">Private to this browser. Only what you type is saved.</p></section>
   <section class="sheet-route"><h4>Walking route</h4><button type="button" class="btn ghost" id="sheetRoute">Show walking route on the map</button><p id="routeResult" class="match-note" aria-live="polite"></p></section>
   <section class="sheet-google"><h4>Ratings &amp; reviews</h4><div id="googleSlot"><button type="button" class="btn ghost" id="sheetGoogle">Show Google rating &amp; reviews here</button><p class="match-note">Roam has no reviews of its own. This loads Google Maps inside the page, and Google will see your IP address once you press it. It may not find every café.</p></div></section>
   ${m?`<section class="sheet-match"><h4>Roam Match</h4>${m}</section>`:""}
@@ -1059,6 +1214,8 @@ function openSheet(c){
   $("sheetVisited").addEventListener("click",()=>toggleVisited(c));
   $("sheetNote").addEventListener("input",e=>setNote(c.id,e.target.value));
   $("sheetRoute").addEventListener("click",()=>showRoute(c));
+  $("jForm").addEventListener("submit",e=>{e.preventDefault();logVisit(c)});
+  $("sheetFocus").addEventListener("click",()=>openFocus(c.name));
   if(routeInfo&&routeInfo.id===c.id)$("routeResult").textContent=routeInfo.text;
   $("sheetGoogle").addEventListener("click",()=>{const slot=$("googleSlot"),f=document.createElement("iframe");f.className="google-frame";f.title="Google Maps card for "+c.name;f.loading="lazy";f.referrerPolicy="strict-origin-when-cross-origin";f.setAttribute("sandbox","allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");f.src=gmapsEmbed(c);slot.innerHTML="";slot.appendChild(f);const n=document.createElement("p");n.className="match-note";n.innerHTML='Shown by Google. Blank or wrong? <a target="_blank" rel="noopener noreferrer" href="'+escapeHtml(gmapsPlace(c))+'">Open it on Google Maps ↗</a>';slot.appendChild(n)});
   document.querySelectorAll(".similar-chip").forEach(b=>b.addEventListener("click",()=>selectCafe(b.dataset.id,true)));
@@ -1393,3 +1550,11 @@ $("anywhereButton").addEventListener("click",()=>{window.scrollTo({top:0});$("pl
   if(visitedPlaces.size)parts.push('<span class="resume-note">'+visitedPlaces.size+' in your passport</span>');
   if(parts.length){box.hidden=false;box.innerHTML=parts.join("");const r=$("resumeLast");if(r)r.addEventListener("click",()=>loadLastSearch(true))}
 })();
+
+/* "My list" menu: close after choosing an item, or when clicking elsewhere. */
+document.addEventListener("click",e=>{
+  document.querySelectorAll("details.more-menu[open]").forEach(m=>{
+    const insideItem=e.target.closest&&e.target.closest(".more-pop button");
+    if(insideItem||!m.contains(e.target))m.open=false;
+  });
+});
