@@ -483,6 +483,14 @@ function coverageHtml(){
   const osm="https://www.openstreetmap.org/note/new#map=18/"+lastSearch.lat.toFixed(5)+"/"+lastSearch.lon.toFixed(5);
   return`<div class="coverage-note">The closest café OpenStreetMap knows about is <b>${dist}</b> from here. If there’s one nearer, it probably isn’t mapped yet. <button type="button" id="coverageAdd">Add it for yourself</button> or <a href="${osm}" target="_blank" rel="noopener noreferrer">tell OpenStreetMap ↗</a>.</div>`
 }
+function searchInfoHtml(){
+  if(!lastSearch||!cafes.length)return"";
+  const n=f=>cafes.filter(f).length;
+  const tagged=n(c=>!c.mine&&(c.amenity==="cafe"||c.amenity==="coffee_shop")),likely=n(c=>!c.mine&&c.likely),food=n(c=>!c.mine&&c.amenity==="restaurant"),mine=n(c=>c.mine);
+  const lat=lastSearch.lat.toFixed(5),lon=lastSearch.lon.toFixed(5),at=lat+"/"+lon;
+  const acc=lastSearch.accuracy?" (device accuracy "+accuracyText(lastSearch.accuracy)+")":"";
+  return`<details class="search-info"><summary>How this search worked</summary><ul><li>Searched from <b>${lat}, ${lon}</b>${acc} within <b>${SEARCH_RADIUS_METERS/1000} km</b>.</li><li>Found ${tagged} tagged café${tagged===1?"":"s"}/coffee shop${tagged===1?"":"s"}, ${likely} likely café${likely===1?"":"s"} (other tags), ${food} restaurant${food===1?"":"s"}${mine?", and "+mine+" added by you":""}.</li><li>All of it comes from OpenStreetMap volunteers, so a café nobody has mapped can’t appear.</li></ul><p><a href="https://www.openstreetmap.org/#map=18/${at}" target="_blank" rel="noopener noreferrer">See what is mapped here on OpenStreetMap ↗</a> · <a href="https://www.openstreetmap.org/edit?editor=id#map=19/${at}" target="_blank" rel="noopener noreferrer">Add a missing café in the OpenStreetMap editor ↗</a></p></details>`
+}
 function pickHtml(list){
   if(!activeIntent||!Rec)return"";
   const ranked=list.map(c=>({c,m:matchOf(c)})).filter(o=>o.m&&o.m.enoughData&&o.m.percent>0).sort((a,b)=>b.m.percent-a.m.percent||(a.c.distance||0)-(b.c.distance||0));
@@ -513,7 +521,7 @@ function renderList(){
     $("cafeList").innerHTML=emptyHtml;
     return;
   }
-  $("cafeList").innerHTML=coverageHtml()+pickHtml(list)+list.map(cardHtml).join("");
+  $("cafeList").innerHTML=coverageHtml()+pickHtml(list)+list.map(cardHtml).join("")+searchInfoHtml();
   const pickBtn=document.querySelector("[data-pick]");if(pickBtn)pickBtn.addEventListener("click",()=>selectCafe(pickBtn.dataset.pick,true));
   document.querySelectorAll(".cafe-card").forEach(card=>{
     const activate=()=>selectCafe(card.dataset.id,true);
@@ -595,7 +603,7 @@ async function discover(lat,lon,label,accuracyM){
   discoveryController=new AbortController();
   const{signal}=discoveryController;
   restaurantsUnavailable=false;
-  lastSearch={lat,lon,label};
+  lastSearch={lat,lon,label,accuracy:accuracyM>0?accuracyM:null};
   if($("searchArea"))$("searchArea").hidden=true;
   status("Finding cafés around "+label+"…");
   $("cafeList").innerHTML='<div class="loading-state"><div class="skeletons" aria-hidden="true"><div class="skeleton"><i></i><div><b></b><u></u></div></div><div class="skeleton"><i></i><div><b></b><u></u></div></div><div class="skeleton"><i></i><div><b></b><u></u></div></div><div class="skeleton"><i></i><div><b></b><u></u></div></div></div><div class="spinner"></div>Finding places around you…</div>';
@@ -638,7 +646,7 @@ async function discover(lat,lon,label,accuracyM){
     renderList();
     if(pendingPlace){const pid=pendingPlace;pendingPlace=null;if(cafes.some(x=>x.id===pid))setTimeout(()=>selectCafe(pid,true),0)}
     $("sectionTitle").textContent="Cafés near "+label.split(",")[0];
-    if(label&&!/^(your current location|the shared area|this map area)$/.test(label))remember(label);
+    if(label&&!/^(your current location|your pinned spot|the shared area|this map area)$/.test(label)&&!/^the midpoint between /.test(label))remember(label);
     if(usedFallback){status("Showing "+cafes.length+" cafés from a backup OpenStreetMap service because the main data servers are overloaded or unreachable. The list may be incomplete.");$("resultMeta").textContent="Backup service · up to 40 places · may be incomplete";return}
     if(cafes.length)status(foundMessage(label));
     else status("No cafés were mapped near "+label+". Try a nearby neighbourhood.");
@@ -1185,7 +1193,7 @@ async function showRoute(c){
   const out=$("routeResult"),btn=$("sheetRoute");if(!out||!btn)return;
   if(!lastSearch||!Number.isFinite(lastSearch.lat)){out.textContent="Search an area or use your location first, so Roam knows where to start.";return}
   btn.disabled=true;out.textContent="Finding a walking route…";
-  const from=lastSearch.label==="your current location"?"your location":(lastSearch.label||"the search centre");
+  const from=(lastSearch.label==="your current location"||lastSearch.label==="your pinned spot")?"your location":(lastSearch.label||"the search centre");
   try{
     const url="https://routing.openstreetmap.de/routed-foot/route/v1/foot/"+lastSearch.lon+","+lastSearch.lat+";"+c.lon+","+c.lat+"?overview=full&geometries=geojson";
     const res=await fetch(url,{signal:AbortSignal.timeout(9000)});
@@ -1326,7 +1334,7 @@ function surpriseMe(){
   if(card){card.scrollIntoView({block:"nearest",behavior:"smooth"});card.focus({preventScroll:true})}
 }
 async function shareSearch(){
-  if(!lastSearch||lastSearch.label==="your current location"){status("Search a named area first, then you can share the link.");return}
+  if(!lastSearch||lastSearch.label==="your current location"||lastSearch.label==="your pinned spot"){status("Search a named area first, then you can share the link.");return}
   const params=new URLSearchParams({q:lastSearch.label,r:String(SEARCH_RADIUS_METERS/1000)});
   if(activeIntent)params.set("i",activeIntent);
   const url=location.origin+location.pathname+"#"+params.toString();
@@ -1382,7 +1390,7 @@ $("shareButton").addEventListener("click",shareSearch);
 let pendingPlace=null;
 async function sharePlace(c){
   const p=new URLSearchParams();
-  if(lastSearch&&lastSearch.label&&lastSearch.label!=="your current location")p.set("q",lastSearch.label);else p.set("ll",c.lat.toFixed(5)+","+c.lon.toFixed(5));
+  if(lastSearch&&lastSearch.label&&lastSearch.label!=="your current location"&&lastSearch.label!=="your pinned spot"&&!/^the midpoint between /.test(lastSearch.label))p.set("q",lastSearch.label);else p.set("ll",c.lat.toFixed(5)+","+c.lon.toFixed(5));
   p.set("r",String(SEARCH_RADIUS_METERS/1000));p.set("p",c.id);
   const url=location.origin+location.pathname+"#"+p.toString();
   try{if(navigator.share){await navigator.share({title:c.name+" — Roam",url});return}}catch(e){if(e&&e.name==="AbortError")return}

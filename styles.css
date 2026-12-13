@@ -303,3 +303,8 @@ kbd{font:600 12px/1 'IBM Plex Mono',ui-monospace,monospace;background:#f6e4c4;bo
 .toolbar{position:relative;z-index:800}
 .reserve-dialog{max-height:calc(100dvh - 24px);overflow:auto}
 @media(max-width:520px){.j-wrap{max-height:none;overflow:visible}.j-table thead{display:none}.j-table,.j-table tbody{display:block}.j-table tr{display:flex;flex-wrap:wrap;gap:2px 10px;padding:9px 0;border-bottom:1px solid #ecdcc4}.j-table td{border:0;padding:0}.j-table td:first-child{color:#7a5c47;width:100%;font-size:12px}.j-table td:nth-child(2){font-weight:700}.j-table td:last-child{margin-left:auto}}
+
+.search-info{margin:12px 0 4px;padding:10px 13px;border:1px dashed #d9c3a5;border-radius:12px;font-size:13px;line-height:1.55;color:#4a2713}
+.search-info summary{cursor:pointer;font-weight:700}
+.search-info ul{margin:8px 0;padding-left:18px}
+.search-info a{color:#7a3f22;font-weight:700}
