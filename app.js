@@ -174,7 +174,11 @@ function addressOf(t){return [t["addr:street"],t["addr:suburb"]||t["addr:neighbo
    This also makes the enrichment phase idempotent if a server returns
    unexpected elements. */
 function mapElement(e,allowedAmenities){
-  const t=e.tags||{};
+  if(!e||typeof e!=="object"||Array.isArray(e))return null;
+  /* Overpass tags are strings. Drop anything else and cap lengths so odd data can't break the UI. */
+  const t={};
+  if(e.tags&&typeof e.tags==="object"&&!Array.isArray(e.tags))for(const[k,v]of Object.entries(e.tags))if(typeof v==="string")t[k]=v.slice(0,1000);
+  if(t.name)t.name=t.name.slice(0,120);
   const type=t.amenity&&allowedAmenities.includes(t.amenity)?t.amenity:(t.shop&&allowedAmenities.includes("shop:"+t.shop)?"shop:"+t.shop:null);
   if(!type)return null;
   /* Defence in depth: only guess "café" for other tags when the name or cuisine says so. */
@@ -183,7 +187,7 @@ function mapElement(e,allowedAmenities){
     if(!nameOk&&!cuisineOk)return null;
   }
   const lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;
-  if(typeof lat!=="number"||typeof lon!=="number"||!Number.isFinite(lat)||!Number.isFinite(lon))return null;
+  if(typeof lat!=="number"||typeof lon!=="number"||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return null;
   return{
     id:e.type+"-"+e.id,
     name:t.name||t.brand||t.operator||"Unnamed café",
@@ -380,8 +384,15 @@ function renderMarkers(fit){
     m.on("click",()=>selectCafe(c.id,false));
     markers.push(m);
   });
-  if(fit&&markers.length)map.fitBounds(L.featureGroup(markers).getBounds().pad(.12),{maxZoom:15});
   if(userMarker)userMarker.addTo(map);
+  if(fit&&lastSearch&&/^(your current location|your pinned spot)$/.test(lastSearch.label||"")){
+    /* Keep the person on screen: frame them together with the nearest few places. */
+    const pts=[[lastSearch.lat,lastSearch.lon],...[...cafes].filter(c=>Number.isFinite(c.distance)).sort((a,b)=>a.distance-b.distance).slice(0,5).map(c=>[c.lat,c.lon])];
+    try{map.fitBounds(L.latLngBounds?L.latLngBounds(pts).pad(.25):pts,{maxZoom:16})}catch{map.setView([lastSearch.lat,lastSearch.lon],15)}
+  }else if(fit&&markers.length){
+    const group=L.featureGroup(userMarker?[...markers,userMarker]:markers);
+    map.fitBounds(group.getBounds().pad(.12),{maxZoom:15});
+  }
 }
 
 /* ---- Roam Match: transparent, tag-based recommendations ---- */
@@ -483,6 +494,15 @@ function coverageHtml(){
   const osm="https://www.openstreetmap.org/note/new#map=18/"+lastSearch.lat.toFixed(5)+"/"+lastSearch.lon.toFixed(5);
   return`<div class="coverage-note">The closest café OpenStreetMap knows about is <b>${dist}</b> from here. If there’s one nearer, it probably isn’t mapped yet. <button type="button" id="coverageAdd">Add it for yourself</button> or <a href="${osm}" target="_blank" rel="noopener noreferrer">tell OpenStreetMap ↗</a>.</div>`
 }
+function nearestHtml(list){
+  const here=lastSearch&&/^(your current location|your pinned spot)$/.test(lastSearch.label||"");
+  if(!here||activeFilter!=="all"||!list.length)return"";
+  const c=list.filter(x=>Number.isFinite(x.distance)).sort((a,b)=>a.distance-b.distance)[0];
+  if(!c)return"";
+  const o=Rec?Rec.openNow(c.opening):null;
+  const d=c.distance<1?Math.round(c.distance*1000)+" m":c.distance.toFixed(1)+" km";
+  return`<button type="button" class="nearest-card" data-nearest="${escapeHtml(c.id)}"><span class="nearest-label">Closest to you</span><span class="nearest-name">${escapeHtml(c.name)}</span><span class="nearest-meta">${d} · about ${walkMinutes(c.distance)} min on foot${o===true?" · open now":o===false?" · closed now":" · hours not listed"}</span></button>`
+}
 function searchInfoHtml(){
   if(!lastSearch||!cafes.length)return"";
   const n=f=>cafes.filter(f).length;
@@ -521,7 +541,8 @@ function renderList(){
     $("cafeList").innerHTML=emptyHtml;
     return;
   }
-  $("cafeList").innerHTML=coverageHtml()+pickHtml(list)+list.map(cardHtml).join("")+searchInfoHtml();
+  $("cafeList").innerHTML=coverageHtml()+nearestHtml(list)+pickHtml(list)+list.map(cardHtml).join("")+searchInfoHtml();
+  const nb=document.querySelector("[data-nearest]");if(nb)nb.addEventListener("click",()=>{selectCafe(nb.dataset.nearest,true);const c=findPlace(nb.dataset.nearest);if(c)openSheet(c)});
   const pickBtn=document.querySelector("[data-pick]");if(pickBtn)pickBtn.addEventListener("click",()=>selectCafe(pickBtn.dataset.pick,true));
   document.querySelectorAll(".cafe-card").forEach(card=>{
     const activate=()=>selectCafe(card.dataset.id,true);
@@ -904,7 +925,8 @@ $("meetForm").addEventListener("submit",async e=>{
     const short=l=>String(l).split(",")[0];
     await discover(m.lat,m.lon,"the midpoint between "+short(ra.label)+" and "+short(rb.label));
     const el=$("statusMessage");
-    if(el)el.textContent=(el.textContent||"")+" You are "+dAB.toFixed(1)+" km apart in a straight line, so each of you is about "+(dAB/2).toFixed(1)+" km from the centre."+(dAB/2>SEARCH_RADIUS_METERS/1000?" That is beyond the current search radius, so raise it for places nearer each of you.":"");
+    if(el&&dAB<0.05)el.textContent=(el.textContent||"")+" Both places are the same spot, so this is a normal search there.";
+    else if(el)el.textContent=(el.textContent||"")+" You are "+dAB.toFixed(1)+" km apart in a straight line, so each of you is about "+(dAB/2).toFixed(1)+" km from the centre."+(dAB/2>SEARCH_RADIUS_METERS/1000?" That is beyond the current search radius, so raise it for places nearer each of you.":"");
   }catch(err){
     out.textContent="Lookup failed. Check your connection and try again."
   }finally{go.disabled=false}
@@ -951,6 +973,7 @@ function togglePickSpot(force){
     map.once("click",pickHandler);
   }else if(pickHandler){map.off("click",pickHandler);pickHandler=null}
 }
+$("recenterBtn").addEventListener("click",()=>{if(!map||!lastSearch){status("Search an area or use your location first.");return}map.setView([lastSearch.lat,lastSearch.lon],16)});
 $("pickSpot").addEventListener("click",()=>{if(!map){status("The map is still loading. Try again in a moment.");return}togglePickSpot()});
 
 /* Geocoding ------------------------------------------------------------- */
@@ -1374,7 +1397,7 @@ function applyHash(){
   if([1,2,3.5,5].includes(r)){SEARCH_RADIUS_METERS=r*1000;$("radiusSelect").value=String(r)}
   const i=p.get("i");if(i&&Rec&&Rec.INTENTS[i])setIntent(i);
   const place=p.get("p");if(place&&/^(node|way|relation)-\d+$/.test(place))pendingPlace=place;
-  const q=p.get("q"),ll=(p.get("ll")||"").split(",").map(Number);
+  const q=p.get("q"),ll=(p.get("ll")||"").split(",").map(x=>x.trim()===""?NaN:Number(x));
   if(q){$("placeInput").value=q.slice(0,120);searchPlace(q.slice(0,120))}
   else if(ll.length===2&&ll.every(Number.isFinite)&&Math.abs(ll[0])<=90&&Math.abs(ll[1])<=180)discover(ll[0],ll[1],"the shared area")
 }
