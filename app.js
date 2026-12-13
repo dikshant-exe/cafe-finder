@@ -483,6 +483,14 @@ function coverageHtml(){
   const osm="https://www.openstreetmap.org/note/new#map=18/"+lastSearch.lat.toFixed(5)+"/"+lastSearch.lon.toFixed(5);
   return`<div class="coverage-note">The closest café OpenStreetMap knows about is <b>${dist}</b> from here. If there’s one nearer, it probably isn’t mapped yet. <button type="button" id="coverageAdd">Add it for yourself</button> or <a href="${osm}" target="_blank" rel="noopener noreferrer">tell OpenStreetMap ↗</a>.</div>`
 }
+function searchInfoHtml(){
+  if(!lastSearch||!cafes.length)return"";
+  const n=f=>cafes.filter(f).length;
+  const tagged=n(c=>!c.mine&&(c.amenity==="cafe"||c.amenity==="coffee_shop")),likely=n(c=>!c.mine&&c.likely),food=n(c=>!c.mine&&c.amenity==="restaurant"),mine=n(c=>c.mine);
+  const lat=lastSearch.lat.toFixed(5),lon=lastSearch.lon.toFixed(5),at=lat+"/"+lon;
+  const acc=lastSearch.accuracy?" (device accuracy "+accuracyText(lastSearch.accuracy)+")":"";
+  return`<details class="search-info"><summary>How this search worked</summary><ul><li>Searched from <b>${lat}, ${lon}</b>${acc} within <b>${SEARCH_RADIUS_METERS/1000} km</b>.</li><li>Found ${tagged} tagged café${tagged===1?"":"s"}/coffee shop${tagged===1?"":"s"}, ${likely} likely café${likely===1?"":"s"} (other tags), ${food} restaurant${food===1?"":"s"}${mine?", and "+mine+" added by you":""}.</li><li>All of it comes from OpenStreetMap volunteers, so a café nobody has mapped can’t appear.</li></ul><p><a href="https://www.openstreetmap.org/#map=18/${at}" target="_blank" rel="noopener noreferrer">See what is mapped here on OpenStreetMap ↗</a> · <a href="https://www.openstreetmap.org/edit?editor=id#map=19/${at}" target="_blank" rel="noopener noreferrer">Add a missing café in the OpenStreetMap editor ↗</a></p></details>`
+}
 function pickHtml(list){
   if(!activeIntent||!Rec)return"";
   const ranked=list.map(c=>({c,m:matchOf(c)})).filter(o=>o.m&&o.m.enoughData&&o.m.percent>0).sort((a,b)=>b.m.percent-a.m.percent||(a.c.distance||0)-(b.c.distance||0));
@@ -513,7 +521,7 @@ function renderList(){
     $("cafeList").innerHTML=emptyHtml;
     return;
   }
-  $("cafeList").innerHTML=coverageHtml()+pickHtml(list)+list.map(cardHtml).join("");
+  $("cafeList").innerHTML=coverageHtml()+pickHtml(list)+list.map(cardHtml).join("")+searchInfoHtml();
   const pickBtn=document.querySelector("[data-pick]");if(pickBtn)pickBtn.addEventListener("click",()=>selectCafe(pickBtn.dataset.pick,true));
   document.querySelectorAll(".cafe-card").forEach(card=>{
     const activate=()=>selectCafe(card.dataset.id,true);
@@ -595,7 +603,7 @@ async function discover(lat,lon,label,accuracyM){
   discoveryController=new AbortController();
   const{signal}=discoveryController;
   restaurantsUnavailable=false;
-  lastSearch={lat,lon,label};
+  lastSearch={lat,lon,label,accuracy:accuracyM>0?accuracyM:null};
   if($("searchArea"))$("searchArea").hidden=true;
   status("Finding cafés around "+label+"…");
   $("cafeList").innerHTML='<div class="loading-state"><div class="skeletons" aria-hidden="true"><div class="skeleton"><i></i><div><b></b><u></u></div></div><div class="skeleton"><i></i><div><b></b><u></u></div></div><div class="skeleton"><i></i><div><b></b><u></u></div></div><div class="skeleton"><i></i><div><b></b><u></u></div></div></div><div class="spinner"></div>Finding places around you…</div>';

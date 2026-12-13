@@ -74,6 +74,13 @@ try {
   const status = await page.locator("#statusMessage").innerText();
   assert.match(status, /within 500 m/);
   assert.doesNotMatch(status, /may be off/);
+  // Transparency: the search centre, accuracy and counts are shown, with OSM links.
+  await page.locator(".search-info summary").click();
+  const info = await page.locator(".search-info").innerText();
+  assert.match(info, /27\.7172/);
+  assert.match(info, /device accuracy ±18 m/);
+  assert.match(info, /likely café/);
+  assert.match(await page.locator('.search-info a[href*="edit?editor=id"]').getAttribute("href"), /#map=19\/27\.7172/);
   // Likely cafés mapped under other tags are included and labelled honestly.
   await page.waitForFunction(() => document.querySelectorAll(".cafe-card").length >= 5);
   const text = await page.locator("#cafeList").innerText();
