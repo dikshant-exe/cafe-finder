@@ -28,7 +28,7 @@ let core = [
   { type: "node", id: 1, lat: 27.7173, lon: 85.3241, tags: { amenity: "cafe", name: "Corner Cup" } },
   { type: "node", id: 2, lat: 27.7180, lon: 85.3250, tags: { amenity: "coffee_shop", name: "Bean There" } }
 ];
-const extra = [
+let extra = [
   { type: "node", id: 10, lat: 27.7176, lon: 85.3245, tags: { amenity: "fast_food", name: "Himalayan Cafe", cuisine: "coffee_shop" } },
   { type: "node", id: 11, lat: 27.7178, lon: 85.3246, tags: { shop: "coffee", name: "Roast House" } },
   { type: "node", id: 12, lat: 27.7179, lon: 85.3247, tags: { amenity: "restaurant", name: "Momo Place" } },
@@ -114,7 +114,8 @@ try {
   }
 
   // 3b. Nearest mapped café far away: say so plainly and offer the fixes.
-  const near = core;
+  const near = core, nearExtra = extra;
+  extra = [];
   core = [{ type: "node", id: 50, lat: 27.7397, lon: 85.3240, tags: { amenity: "cafe", name: "Far Cup" } }];
   ({ ctx, page, errors } = await open([{ lat: 27.7172, lon: 85.3240, acc: 20 }]));
   await page.locator("#locateButton").click();
@@ -125,6 +126,7 @@ try {
   assert.match(await page.locator(".coverage-note a").getAttribute("href"), /openstreetmap\.org\/note\/new#map=18\/27\.7172/);
   await ctx.close();
   core = near;
+  extra = nearExtra;
 
   // 4. Add a café you know (needs real Leaflet for map clicks) and the far-nearest notice.
   if (!process.env.ROAM_STUB_LEAFLET) {
