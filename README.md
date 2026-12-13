@@ -218,3 +218,9 @@ The published site serves Leaflet 1.9.4 and leaflet.markercluster 1.5.3 from its
 ## In-app walking route (covered by `tests/browser-features.mjs`)
 
 - **Show walking route on the map** in a place's panel: draws a walking route from your search centre (or your location, if you used it) to the café and states its length and a rough walking time. It uses the public FOSSGIS router on OpenStreetMap data, with no key and no Google. If the router is unreachable Roam says so instead of showing anything made up. The test uses a mocked response; live router behaviour is not verified by CI.
+
+## Location precision and coverage
+
+- **Use my location** asks the device for its best fix (GPS where available) and keeps the most accurate reading for up to ~12 seconds. The reported accuracy is shown; if it is rough (over 300 m) the app says so instead of pretending.
+- **Pin my exact spot** lets you click your real position on the map to search from there. Pinned and GPS positions are never stored.
+- Besides `amenity=cafe|coffee_shop`, Roam also looks for places very likely to be cafés that were mapped under other tags (café-like names or coffee/tea cuisine on fast food, bars, pubs and ice-cream shops; coffee/tea shops; bakeries with café-like names). They are labelled "Likely café" and never presented as verified. Anything missing from OpenStreetMap itself can only be fixed by adding it at openstreetmap.org.

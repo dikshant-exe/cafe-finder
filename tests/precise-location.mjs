@@ -1,0 +1,118 @@
+// Precise-location and wider-coverage tests. Mocked services and a fake GPS:
+// they prove UI behaviour, not live OpenStreetMap availability.
+// ROAM_STUB_LEAFLET=1 runs offline with a Leaflet stand-in (map clicks are then skipped).
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = process.env.ROAM_ROOT ? path.resolve(process.env.ROAM_ROOT) : path.resolve(here, "..");
+const mime = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" };
+const server = http.createServer(async (req, res) => {
+  try {
+    let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    if (p === "/") p = "/index.html";
+    const body = await readFile(path.join(root, p));
+    res.writeHead(200, { "content-type": mime[path.extname(p)] || "text/plain" });
+    res.end(body);
+  } catch { res.writeHead(404); res.end("nf"); }
+});
+const stubLine = fs.readFileSync(path.join(here, "browser-features.mjs"), "utf8").split("\n").find((l) => l.startsWith("const LEAFLET_STUB"));
+const LEAFLET_STUB = eval(stubLine.replace(/^const LEAFLET_STUB\s*=\s*/, "").replace(/;\s*$/, ""));
+
+const core = [
+  { type: "node", id: 1, lat: 27.7173, lon: 85.3241, tags: { amenity: "cafe", name: "Corner Cup" } },
+  { type: "node", id: 2, lat: 27.7180, lon: 85.3250, tags: { amenity: "coffee_shop", name: "Bean There" } }
+];
+const extra = [
+  { type: "node", id: 10, lat: 27.7176, lon: 85.3245, tags: { amenity: "fast_food", name: "Himalayan Cafe", cuisine: "coffee_shop" } },
+  { type: "node", id: 11, lat: 27.7178, lon: 85.3246, tags: { shop: "coffee", name: "Roast House" } },
+  { type: "node", id: 12, lat: 27.7179, lon: 85.3247, tags: { amenity: "restaurant", name: "Momo Place" } },
+  { type: "node", id: 13, lat: 27.7181, lon: 85.3248, tags: { amenity: "pub", name: "Not a match" } }
+];
+
+const browser = await chromium.launch({ headless: true });
+let failed = false;
+const bodies = [];
+async function open(geo) {
+  const ctx = await browser.newContext();
+  await ctx.addInitScript((g) => {
+    window.__roamAllowSW = false;
+    const real = navigator.geolocation;
+    Object.defineProperty(navigator, "geolocation", { configurable: true, value: {
+      watchPosition(ok) { const ids = g.map((r, i) => setTimeout(() => ok({ coords: { latitude: r.lat, longitude: r.lon, accuracy: r.acc } }), 100 + i * 150)); return ids[0]; },
+      clearWatch() {}, getCurrentPosition: real.getCurrentPosition.bind(real)
+    } });
+  }, geo);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("request", (r) => { if (r.url().includes("overpass-api.de") && r.method() === "POST") bodies.push(r.postData() || ""); });
+  await page.route("https://overpass-api.de/**", (r) => {
+    const q = decodeURIComponent((r.request().postData() || "").replace(/\+/g, " "));
+    r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ elements: /fast_food/.test(q) ? extra : core }) });
+  });
+  for (const h of ["overpass.kumi.systems", "overpass.private.coffee", "photon.komoot.io", "nominatim.openstreetmap.org", "api.open-meteo.com", "t0.gstatic.com", "*.tile.openstreetmap.org", "fonts.googleapis.com", "fonts.gstatic.com"]) await page.route(`https://${h}/**`, (r) => r.abort());
+  await page.route(/wikidata\.org|wikimedia\.org/, (r) => r.abort());
+  if (process.env.ROAM_STUB_LEAFLET) await page.route("https://unpkg.com/**", (r) => r.request().url().endsWith(".js") ? r.fulfill({ status: 200, contentType: "text/javascript", body: LEAFLET_STUB }) : r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await page.goto("http://127.0.0.1:4176/", { waitUntil: "domcontentloaded" });
+  return { ctx, page, errors };
+}
+
+try {
+  await new Promise((r) => server.listen(4176, "127.0.0.1", r));
+
+  // 1. Poor reading first, then a precise one: the most accurate wins and is reported.
+  let { ctx, page, errors } = await open([{ lat: 27.70, lon: 85.30, acc: 2400 }, { lat: 27.7172, lon: 85.3240, acc: 18 }]);
+  await page.locator("#locateButton").click();
+  await page.locator(".cafe-card").first().waitFor();
+  await page.waitForFunction(() => /Location accuracy ±18 m/.test(document.getElementById("statusMessage").textContent));
+  const status = await page.locator("#statusMessage").innerText();
+  assert.match(status, /within 500 m/);
+  assert.doesNotMatch(status, /may be off/);
+  // Likely cafés mapped under other tags are included and labelled honestly.
+  await page.waitForFunction(() => document.querySelectorAll(".cafe-card").length >= 5);
+  const text = await page.locator("#cafeList").innerText();
+  assert.match(text, /Himalayan Cafe/);
+  assert.match(text, /Roast House/);
+  assert.match(text, /Likely café/);
+  assert.doesNotMatch(text, /Not a match/, "names that don't look like cafés are not guessed in");
+  const q = decodeURIComponent(bodies.join("\n").replace(/\+/g, " "));
+  assert.match(q, /fast_food/);
+  assert.match(q, /"shop"~"\^\(coffee\|tea\)\$"/);
+  await ctx.close();
+
+  // 2. Only a rough fix: say so plainly and point to the exact-spot tool.
+  ({ ctx, page, errors } = await open([{ lat: 27.7172, lon: 85.3240, acc: 3200 }]));
+  await page.locator("#locateButton").click();
+  await page.locator(".cafe-card").first().waitFor();
+  await page.waitForFunction(() => /may be off/.test(document.getElementById("statusMessage").textContent), null, { timeout: 20000 });
+  const rough = await page.locator("#statusMessage").innerText();
+  assert.match(rough, /±3\.2 km/);
+  assert.match(rough, /Pin my exact spot/);
+  await ctx.close();
+
+  // 3. Pin my exact spot (needs real Leaflet for map clicks).
+  if (!process.env.ROAM_STUB_LEAFLET) {
+    ({ ctx, page, errors } = await open([{ lat: 27.7172, lon: 85.3240, acc: 20 }]));
+    await page.locator("#locateButton").click();
+    await page.locator(".cafe-card").first().waitFor();
+    await page.locator("#pickSpot").click();
+    assert.equal(await page.locator("#pickSpot").getAttribute("aria-pressed"), "true");
+    await page.locator("#map").scrollIntoViewIfNeeded();
+    await page.locator("#map").click({ position: { x: 200, y: 220 } });
+    await page.waitForFunction(() => /your pinned spot/.test(document.getElementById("statusMessage").textContent));
+    assert.equal(await page.locator("#pickSpot").getAttribute("aria-pressed"), "false");
+    const ls = await page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
+    assert.doesNotMatch(ls, /pinned spot/, "a pinned spot is never stored");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+  console.log("Precise-location tests passed: best-accuracy fix, accuracy disclosure, likely-café coverage, pin exact spot.");
+} catch (e) { failed = true; console.error(e); }
+finally { await browser.close(); server.close(); }
+process.exit(failed ? 1 : 0);
