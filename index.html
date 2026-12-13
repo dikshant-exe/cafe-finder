@@ -114,7 +114,7 @@
           <div id="statsStrip" class="stats-strip" hidden></div>
           <div id="cafeList" class="cafe-list"><div class="welcome-state"><div class="welcome-icon">⌖</div><h3>Where should we look?</h3><p>Search a neighbourhood above or use your current location to discover places around you.</p></div></div>
         </section>
-        <section class="map-panel"><div class="map-topline"><span><i></i> MAP EXPLORER</span><span>© OpenStreetMap</span></div><div id="map" aria-label="Map of nearby cafés"></div><button type="button" id="searchArea" class="search-area" hidden>↻ Search this area</button><button type="button" id="pickSpot" class="pick-spot" aria-pressed="false">⌖ Pin my exact spot</button><aside id="placeSheet" class="place-sheet" hidden aria-label="Place details"></aside><div class="map-legend"><span><i class="legend-cafe"></i> Café</span><span><i class="legend-you"></i> Selected area</span></div></section>
+        <section class="map-panel"><div class="map-topline"><span><i></i> MAP EXPLORER</span><span>© OpenStreetMap</span></div><div id="map" aria-label="Map of nearby cafés"></div><button type="button" id="searchArea" class="search-area" hidden>↻ Search this area</button><button type="button" id="pickSpot" class="pick-spot" aria-pressed="false">⌖ Pin my exact spot</button><button type="button" id="addPlaceBtn" class="pick-spot add-place" aria-pressed="false">＋ Add a café I know</button><aside id="placeSheet" class="place-sheet" hidden aria-label="Place details"></aside><div class="map-legend"><span><i class="legend-cafe"></i> Café</span><span><i class="legend-you"></i> Selected area</span></div></section>
       </div>
       <section id="comparePanel" class="compare-panel" aria-live="polite" hidden></section>
       <section id="insights" class="insights" aria-label="Area insights" hidden></section>
@@ -135,6 +135,15 @@
   <dialog id="shortcutsDialog" class="reserve-dialog" aria-labelledby="scTitle">
     <div class="compare-head"><h3 id="scTitle">Keyboard shortcuts</h3><button type="button" id="shortcutsClose" aria-label="Close">✕</button></div>
     <dl class="shortcuts"><dt><kbd>/</kbd></dt><dd>Jump to the search box</dd><dt><kbd>?</kbd></dt><dd>Show this list</dd><dt><kbd>Esc</kbd></dt><dd>Close a place panel or dialog</dd><dt><kbd>Tab</kbd> <kbd>Enter</kbd></dt><dd>Move between places and open one</dd></dl>
+  </dialog>
+  <dialog id="addDialog" class="reserve-dialog" aria-labelledby="addTitle">
+    <form id="addForm" method="dialog">
+      <div class="compare-head"><h3 id="addTitle">Add a café you know</h3><button type="button" id="addClose" aria-label="Close">✕</button></div>
+      <p class="match-note">Saved only in this browser and shown as “Added by you”. It isn’t sent anywhere. To put it on the shared map for everyone, also add it to OpenStreetMap.</p>
+      <label class="rsv-wide">Name<input id="addName" maxlength="80" required autocomplete="off"></label>
+      <label class="rsv-wide">Note (optional)<input id="addNote" maxlength="120" placeholder="Street, what it’s known for…"></label>
+      <div class="rsv-actions"><button type="submit" class="btn" id="addSave">Save to my places</button><a id="addOsm" class="btn ghost" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/">Add to OpenStreetMap ↗</a></div>
+    </form>
   </dialog>
   <dialog id="reserveDialog" class="reserve-dialog" aria-labelledby="reserveTitle">
     <form id="reserveForm" method="dialog">

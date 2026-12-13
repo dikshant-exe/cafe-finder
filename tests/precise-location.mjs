@@ -24,11 +24,11 @@ const server = http.createServer(async (req, res) => {
 const stubLine = fs.readFileSync(path.join(here, "browser-features.mjs"), "utf8").split("\n").find((l) => l.startsWith("const LEAFLET_STUB"));
 const LEAFLET_STUB = eval(stubLine.replace(/^const LEAFLET_STUB\s*=\s*/, "").replace(/;\s*$/, ""));
 
-const core = [
+let core = [
   { type: "node", id: 1, lat: 27.7173, lon: 85.3241, tags: { amenity: "cafe", name: "Corner Cup" } },
   { type: "node", id: 2, lat: 27.7180, lon: 85.3250, tags: { amenity: "coffee_shop", name: "Bean There" } }
 ];
-const extra = [
+let extra = [
   { type: "node", id: 10, lat: 27.7176, lon: 85.3245, tags: { amenity: "fast_food", name: "Himalayan Cafe", cuisine: "coffee_shop" } },
   { type: "node", id: 11, lat: 27.7178, lon: 85.3246, tags: { shop: "coffee", name: "Roast House" } },
   { type: "node", id: 12, lat: 27.7179, lon: 85.3247, tags: { amenity: "restaurant", name: "Momo Place" } },
@@ -109,6 +109,44 @@ try {
     assert.equal(await page.locator("#pickSpot").getAttribute("aria-pressed"), "false");
     const ls = await page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
     assert.doesNotMatch(ls, /pinned spot/, "a pinned spot is never stored");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+
+  // 3b. Nearest mapped café far away: say so plainly and offer the fixes.
+  const near = core, nearExtra = extra;
+  extra = [];
+  core = [{ type: "node", id: 50, lat: 27.7397, lon: 85.3240, tags: { amenity: "cafe", name: "Far Cup" } }];
+  ({ ctx, page, errors } = await open([{ lat: 27.7172, lon: 85.3240, acc: 20 }]));
+  await page.locator("#locateButton").click();
+  await page.locator(".coverage-note").waitFor();
+  const note = await page.locator(".coverage-note").innerText();
+  assert.match(note, /2\.5 km/);
+  assert.match(note, /Add it for yourself/);
+  assert.match(await page.locator(".coverage-note a").getAttribute("href"), /openstreetmap\.org\/note\/new#map=18\/27\.7172/);
+  await ctx.close();
+  core = near;
+  extra = nearExtra;
+
+  // 4. Add a café you know (needs real Leaflet for map clicks) and the far-nearest notice.
+  if (!process.env.ROAM_STUB_LEAFLET) {
+    ({ ctx, page, errors } = await open([{ lat: 27.7172, lon: 85.3240, acc: 20 }]));
+    await page.locator("#locateButton").click();
+    await page.locator(".cafe-card").first().waitFor();
+    await page.locator("#addPlaceBtn").click();
+    await page.locator("#map").scrollIntoViewIfNeeded();
+    await page.locator("#map").click({ position: { x: 200, y: 220 } });
+    await page.locator("#addName").fill("Didi's Corner <b>x</b>");
+    await page.locator("#addSave").click();
+    await page.waitForFunction(() => /Added by you/.test(document.getElementById("cafeList").innerText));
+    const list = await page.locator("#cafeList").innerText();
+    assert.match(list, /Didi's Corner <b>x<\/b>/, "name rendered as text, not HTML");
+    assert.equal(await page.locator("#cafeList b").count(), 0);
+    const stored = await page.evaluate(() => localStorage.getItem("roam-mine-v1"));
+    assert.match(stored, /Didi/);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    assert.match(await page.evaluate(() => localStorage.getItem("roam-mine-v1")), /Didi/, "survives reload");
+    await page.locator("#deleteData").click().catch(() => {});
     assert.deepEqual(errors, []);
     await ctx.close();
   }
