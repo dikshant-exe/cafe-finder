@@ -108,6 +108,11 @@ try {
   const rough = await page.locator("#statusMessage").innerText();
   assert.match(rough, /±3\.2 km/);
   assert.match(rough, /Pin my exact spot/);
+  const warn = await page.locator(".loc-warning").innerText();
+  assert.match(warn, /may be wrong/);
+  assert.match(warn, /±3\.2 km/);
+  await page.locator("#warnType").click();
+  await page.waitForFunction(() => document.activeElement && document.activeElement.id === "placeInput");
   await ctx.close();
 
   // 3. Pin my exact spot (needs real Leaflet for map clicks).

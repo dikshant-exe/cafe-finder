@@ -494,6 +494,11 @@ function coverageHtml(){
   const osm="https://www.openstreetmap.org/note/new#map=18/"+lastSearch.lat.toFixed(5)+"/"+lastSearch.lon.toFixed(5);
   return`<div class="coverage-note">The closest café OpenStreetMap knows about is <b>${dist}</b> from here. If there’s one nearer, it probably isn’t mapped yet. <button type="button" id="coverageAdd">Add it for yourself</button> or <a href="${osm}" target="_blank" rel="noopener noreferrer">tell OpenStreetMap ↗</a>.</div>`
 }
+function locWarningHtml(){
+  if(!lastSearch||lastSearch.label!=="your current location"||!(lastSearch.accuracy>300))return"";
+  const a=accuracyText(lastSearch.accuracy);
+  return`<div class="loc-warning" role="alert"><b>This location may be wrong.</b> Your device could only place you within <b>${a}</b>. That usually means it guessed from your internet connection instead of GPS, so the results are centred on a guess. <span class="loc-warning-actions"><button type="button" id="warnPin">Pin my exact spot</button><button type="button" id="warnType">Type my area instead</button></span></div>`
+}
 function nearestHtml(list){
   const here=lastSearch&&/^(your current location|your pinned spot)$/.test(lastSearch.label||"");
   if(!here||activeFilter!=="all"||!list.length)return"";
@@ -541,7 +546,9 @@ function renderList(){
     $("cafeList").innerHTML=emptyHtml;
     return;
   }
-  $("cafeList").innerHTML=coverageHtml()+nearestHtml(list)+pickHtml(list)+list.map(cardHtml).join("")+searchInfoHtml();
+  $("cafeList").innerHTML=locWarningHtml()+coverageHtml()+nearestHtml(list)+pickHtml(list)+list.map(cardHtml).join("")+searchInfoHtml();
+  const wp=$("warnPin");if(wp)wp.addEventListener("click",()=>{if(!map){status("The map is still loading. Try again in a moment.");return}togglePickSpot(true)});
+  const wt=$("warnType");if(wt)wt.addEventListener("click",()=>{window.scrollTo({top:0,behavior:"smooth"});setTimeout(()=>$("placeInput").focus(),300);status("Type your neighbourhood or a nearby landmark, then press Explore.")});
   const nb=document.querySelector("[data-nearest]");if(nb)nb.addEventListener("click",()=>{selectCafe(nb.dataset.nearest,true);const c=findPlace(nb.dataset.nearest);if(c)openSheet(c)});
   const pickBtn=document.querySelector("[data-pick]");if(pickBtn)pickBtn.addEventListener("click",()=>selectCafe(pickBtn.dataset.pick,true));
   document.querySelectorAll(".cafe-card").forEach(card=>{
