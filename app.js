@@ -62,6 +62,10 @@ const VISITED_KEY="roam-visited-v1",NOTES_KEY="roam-notes-v1";
 const visitedPlaces=new Map();let notes={};
 try{const r=JSON.parse(localStorage.getItem(VISITED_KEY)||"[]");if(Array.isArray(r))r.forEach(p=>{if(p&&typeof p.id==="string"&&typeof p.name==="string"&&Number.isFinite(p.lat)&&Number.isFinite(p.lon))visitedPlaces.set(p.id,p)})}catch{}
 try{const r=JSON.parse(localStorage.getItem(NOTES_KEY)||"{}");if(r&&typeof r==="object"&&!Array.isArray(r))Object.keys(r).forEach(k=>{if(typeof r[k]==="string")notes[k]=r[k].slice(0,500)})}catch{}
+/* ---- Home spot: one exact position you choose, kept only in this browser ---- */
+const HOME_KEY="roam-home-v1";
+let home=null;
+try{const r=JSON.parse(localStorage.getItem(HOME_KEY)||"null");if(r&&Number.isFinite(r.lat)&&Number.isFinite(r.lon)&&Math.abs(r.lat)<=90&&Math.abs(r.lon)<=180)home={lat:r.lat,lon:r.lon}}catch{}
 /* ---- Places you add yourself: stored only in this browser ---- */
 const MINE_KEY="roam-mine-v1";
 const minePlaces=new Map();
@@ -494,6 +498,11 @@ function coverageHtml(){
   const osm="https://www.openstreetmap.org/note/new#map=18/"+lastSearch.lat.toFixed(5)+"/"+lastSearch.lon.toFixed(5);
   return`<div class="coverage-note">The closest café OpenStreetMap knows about is <b>${dist}</b> from here. If there’s one nearer, it probably isn’t mapped yet. <button type="button" id="coverageAdd">Add it for yourself</button> or <a href="${osm}" target="_blank" rel="noopener noreferrer">tell OpenStreetMap ↗</a>.</div>`
 }
+function homeBannerHtml(){
+  if(!lastSearch||lastSearch.label!=="your pinned spot")return"";
+  if(home&&distanceKm([home.lat,home.lon],[lastSearch.lat,lastSearch.lon])<0.03)return`<div class="home-note">🏠 This is your saved home spot. “Use my location” uses it whenever your device can’t find you precisely. <button type="button" id="forgetHome">Forget it</button></div>`;
+  return`<div class="home-note">Live here, or come often? <button type="button" id="saveHome">Save this as my home spot</button> so “Use my location” stays exact, even on a laptop that can’t find you itself. It is stored only in this browser.</div>`
+}
 function locWarningHtml(){
   if(!lastSearch||lastSearch.label!=="your current location"||!(lastSearch.accuracy>300))return"";
   const a=accuracyText(lastSearch.accuracy);
@@ -546,7 +555,9 @@ function renderList(){
     $("cafeList").innerHTML=emptyHtml;
     return;
   }
-  $("cafeList").innerHTML=locWarningHtml()+coverageHtml()+nearestHtml(list)+pickHtml(list)+list.map(cardHtml).join("")+searchInfoHtml();
+  $("cafeList").innerHTML=homeBannerHtml()+locWarningHtml()+coverageHtml()+nearestHtml(list)+pickHtml(list)+list.map(cardHtml).join("")+searchInfoHtml();
+  const sh=$("saveHome");if(sh)sh.addEventListener("click",()=>{home={lat:lastSearch.lat,lon:lastSearch.lon};persist(HOME_KEY,home);toast("Home spot saved in this browser.");renderList()});
+  const fh=$("forgetHome");if(fh)fh.addEventListener("click",()=>{home=null;try{localStorage.removeItem(HOME_KEY)}catch{}toast("Home spot forgotten.");renderList()});
   const wp=$("warnPin");if(wp)wp.addEventListener("click",()=>{if(!map){status("The map is still loading. Try again in a moment.");return}togglePickSpot(true)});
   const wt=$("warnType");if(wt)wt.addEventListener("click",()=>{window.scrollTo({top:0,behavior:"smooth"});setTimeout(()=>$("placeInput").focus(),300);status("Type your neighbourhood or a nearby landmark, then press Explore.")});
   const nb=document.querySelector("[data-nearest]");if(nb)nb.addEventListener("click",()=>{selectCafe(nb.dataset.nearest,true);const c=findPlace(nb.dataset.nearest);if(c)openSheet(c)});
@@ -737,6 +748,13 @@ function locateUser(){
     button.disabled=false;button.innerHTML=old;
     if(!best)return;
     const acc=best.accuracy,rough=acc>POOR_ACCURACY_M;
+    if(rough&&home){
+      toast("Your device could only place you within "+accuracyText(acc)+". Using your saved home spot.");
+      Promise.resolve(discover(home.lat,home.lon,"your pinned spot")).then(()=>{
+        const el=$("statusMessage");if(el)el.textContent=(el.textContent||"")+" Using your saved home spot because your device could only place you within "+accuracyText(acc)+". Not at home? Use “Pin my exact spot” or type an area."
+      });
+      return;
+    }
     toast("Location found ("+accuracyText(acc)+"). Searching nearby…");
     Promise.resolve(discover(best.latitude,best.longitude,"your current location",acc)).then(()=>{
       const note=rough
@@ -940,7 +958,7 @@ $("meetForm").addEventListener("submit",async e=>{
 });
 
 /* ---- Back up and restore everything stored in this browser ---- */
-const BACKUP_KEYS=["roam-saved-cafes","roam-saved-places-v2","roam-visited-v1","roam-notes-v1","roam-mine-v1","roam-journal-v1","roam-focus-v1","roam-currency-v1","roam-recent-searches"];
+const BACKUP_KEYS=["roam-saved-cafes","roam-saved-places-v2","roam-visited-v1","roam-notes-v1","roam-mine-v1","roam-home-v1","roam-journal-v1","roam-focus-v1","roam-currency-v1","roam-recent-searches"];
 $("backupData").addEventListener("click",()=>{
   const data={};BACKUP_KEYS.forEach(k=>{try{const v=localStorage.getItem(k);if(v!==null)data[k]=v}catch{}});
   if(!Object.keys(data).length){toast("Nothing to back up yet.","error");return}
@@ -980,6 +998,7 @@ function togglePickSpot(force){
     map.once("click",pickHandler);
   }else if(pickHandler){map.off("click",pickHandler);pickHandler=null}
 }
+$("goHome").addEventListener("click",()=>{if(!home){toast("No home spot yet. Use “Pin my exact spot”, click your home, then save it.","error");return}discover(home.lat,home.lon,"your pinned spot")});
 $("recenterBtn").addEventListener("click",()=>{if(!map||!lastSearch){status("Search an area or use your location first.");return}map.setView([lastSearch.lat,lastSearch.lon],16)});
 $("pickSpot").addEventListener("click",()=>{if(!map){status("The map is still loading. Try again in a moment.");return}togglePickSpot()});
 

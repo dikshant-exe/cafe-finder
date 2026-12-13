@@ -322,3 +322,6 @@ kbd{font:600 12px/1 'IBM Plex Mono',ui-monospace,monospace;background:#f6e4c4;bo
 .loc-warning{margin:0 0 10px;padding:12px 14px;border:1px solid #c9622f;background:#fdeadf;border-radius:12px;font-size:13px;line-height:1.55;color:#4a1f0c}
 .loc-warning-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .loc-warning-actions button{border:1px solid #7a3f22;background:#fffaf2;color:#7a3f22;border-radius:99px;padding:7px 13px;font:700 12px 'Instrument Sans',system-ui,sans-serif;cursor:pointer}
+
+.home-note{margin:0 0 10px;padding:10px 13px;border:1px solid #d9c3a5;background:#fffaf2;border-radius:12px;font-size:13px;line-height:1.55;color:#4a2713}
+.home-note button{font:inherit;font-weight:700;color:#7a3f22;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
