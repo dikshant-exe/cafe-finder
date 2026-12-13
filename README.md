@@ -224,3 +224,13 @@ The published site serves Leaflet 1.9.4 and leaflet.markercluster 1.5.3 from its
 - **Use my location** asks the device for its best fix (GPS where available) and keeps the most accurate reading for up to ~12 seconds. The reported accuracy is shown; if it is rough (over 300 m) the app says so instead of pretending.
 - **Pin my exact spot** lets you click your real position on the map to search from there. Pinned and GPS positions are never stored.
 - Besides `amenity=cafe|coffee_shop`, Roam also looks for places very likely to be cafés that were mapped under other tags (café-like names or coffee/tea cuisine on fast food, bars, pubs and ice-cream shops; coffee/tea shops; bakeries with café-like names). They are labelled "Likely café" and never presented as verified. Anything missing from OpenStreetMap itself can only be fixed by adding it at openstreetmap.org.
+
+## Your own tools (all stored only in your browser)
+
+- **Coffee journal** — log a visit from any place sheet (drink, price, your own 1–5 rating). Totals, monthly spend, badges and a CSV export come only from what you typed.
+- **Focus timer** — 25/50/90 minute or custom work sessions; the time shows in the tab title; sessions are logged. It runs while the tab stays open.
+- **Meet in the middle** — geocodes two places (Nominatim, Photon fallback) and searches around the straight-line midpoint. It is not a travel-time estimate.
+- **Add a café I know** — pin a place that is missing from OpenStreetMap; it is shown as “Added by you”, never as verified data.
+- **Back up / restore** — one JSON file with your saved places, journal, notes, visits and added cafés. Restores validate the file and ask before replacing anything.
+
+Tests: `tests/journal.mjs`, `tests/precise-location.mjs` (mocked services; they prove UI behaviour, not live service availability).
