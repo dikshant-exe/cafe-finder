@@ -84,7 +84,7 @@ try {
     const p2 = await ctx2.newPage();
     const errs = [];
     p2.on("pageerror", (e) => errs.push(e.message));
-    await p2.route("https://**/*", (r) => r.request().url().includes("unpkg.com") && process.env.ROAM_STUB_LEAFLET ? (r.request().url().endsWith(".js") ? r.fulfill({ status: 200, contentType: "text/javascript", body: LEAFLET_STUB }) : r.fulfill({ status: 200, contentType: "text/css", body: "" })) : r.abort());
+    await p2.route("https://**/*", (r) => new URL(r.request().url()).hostname === "unpkg.com" && process.env.ROAM_STUB_LEAFLET ? (r.request().url().endsWith(".js") ? r.fulfill({ status: 200, contentType: "text/javascript", body: LEAFLET_STUB }) : r.fulfill({ status: 200, contentType: "text/css", body: "" })) : r.abort());
     await p2.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });
     await p2.waitForTimeout(500);
     await p2.locator("#openJournal").evaluate((e) => e.click()).catch(() => {});
